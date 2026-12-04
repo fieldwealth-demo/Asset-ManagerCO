@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<html lang="en" data-amp-ctx="lead;firm:Contoso Wealth"><head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <meta charset="utf-8">
 <title>Strategic Account Brief</title>
 <style>
@@ -54,7 +54,7 @@ a{color:#31C48D;text-decoration:none}a:hover{color:#0E9F6E}
 <div class="sm" style="color:#31C48D;font-weight:600">Strategic account · 5 regions · 412 FA/Teams · 18 salespeople covering</div>
 </div>
 <div class="kpis">
-<div class="card kpi" data-go="lead:firm:Contoso Wealth" data-label="Sales MTD"><div class="lbl">Sales MTD</div><div class="kv" style="color:#31C48D">$48.6M</div><div class="sm mut">Up 9% on last year · 12% of national</div></div>
+<div class="card kpi" data-go="lead:firm:Contoso Wealth" data-label="Sales MTD"><div class="lbl" data-period="Sales {p}">Sales MTD</div><div class="kv" style="color:#31C48D">$48.6M</div><div class="sm mut">Up 9% on last year · 12% of national</div></div>
 <div class="card kpi" data-go="lead:activity" data-label="Meetings this week"><div class="lbl">Meetings this week</div><div class="kv">26</div><div class="sm mut">19 external · 7 internal-booked</div></div>
 <div class="card kpi" data-go="signals" data-label="Open signals"><div class="lbl">Open signals</div><div class="kv">341</div><div class="sm mut">$590M expected · 22 new since your last brief</div></div>
 </div>
@@ -67,7 +67,7 @@ a{color:#31C48D;text-decoration:none}a:hover{color:#0E9F6E}
 </div>
 </div>
 <div class="sec" data-sec="regions">
-<h2>By region · MTD</h2>
+<h2 data-period="By region · {p}">By region · MTD</h2>
 <div class="card">
 <div class="tt th"><span>Region</span><span>Sales</span><span>vs LY</span><span>Mtgs wk</span><span>Signals</span></div>
 <div class="tt"><span><span data-go="lead:region:West" data-label="West" style="font-weight:600">West</span><span class="rl">Skyler Grant · lead external</span></span><span>$14.2M</span><span class="up">+18%</span><span>8</span><span>84</span></div>
@@ -77,14 +77,37 @@ a{color:#31C48D;text-decoration:none}a:hover{color:#0E9F6E}
 <div class="tt"><span><span data-go="lead:region:Southwest" data-label="Southwest" style="font-weight:600">Southwest</span><span class="rl">Reese Morgan · lead external</span></span><span>$5.8M</span><span class="">+2%</span><span>4</span><span>47</span></div>
 </div>
 </div>
-<div class="sec" data-sec="teams">
-<h2>Top FA/Teams at the firm</h2>
-<p>Largest opportunity where you are under-represented.</p>
+<div class="sec" data-sec="vehicles">
+<h2 data-period="By vehicle · {p}">By vehicle · MTD</h2>
 <div class="card">
-<div class="item"><div class="row" style="align-items:flex-start"><div><div class="nm">The Doe Wealth Group</div><div class="md mut">Northeast · Morgan Vance · Segment A</div></div><span class="pill pg">$15.2M opp.</span></div><div class="lead">$72.9M R12 with no Muni SMA position. <b>Focus</b> on Muni Ladder SMA at 88 confidence.</div></div>
-<div class="item"><div class="row" style="align-items:flex-start"><div><div class="nm">The Brown Group</div><div class="md mut">Northeast · Morgan Vance · Segment A</div></div><span class="pill pg">$7.1M opp.</span></div><div class="lead">Introduce <b>Private Credit Fund</b> at 82 confidence. Address the $4.6M of net redemptions first.</div></div>
-<div class="item"><div class="row" style="align-items:flex-start"><div><div class="nm">Jane Smith</div><div class="md mut">Northeast · Morgan Vance · Segment A</div></div><span class="pill pr">Risk · $3.1M</span></div><div class="lead">Two months of Core Plus redemptions. No external meeting in 5 months.</div></div>
+<div class="tt th"><span>Vehicle</span><span>Sales</span><span>vs LY</span><span>Mix</span><span>Share</span></div>
+<div class="tt"><span><span data-go="lead:vehicle:Mutual Funds" data-label="Mutual Funds" style="font-weight:600">Mutual Funds</span></span><span>$19.4M</span><span class="up">+3%</span><span>40%</span><span>8.9%</span></div>
+<div class="tt"><span><span data-go="lead:vehicle:ETFs" data-label="ETFs" style="font-weight:600">ETFs</span></span><span>$12.1M</span><span class="up">+21%</span><span>25%</span><span>11.6%</span></div>
+<div class="tt"><span><span data-go="lead:vehicle:SMAs" data-label="SMAs" style="font-weight:600">SMAs</span></span><span>$10.3M</span><span class="up">+12%</span><span>21%</span><span>10.4%</span></div>
+<div class="tt"><span><span data-go="lead:vehicle:Privates" data-label="Privates" style="font-weight:600">Privates</span><span class="rl">Private Credit Fund II now approved</span></span><span>$6.8M</span><span class="up">+38%</span><span>14%</span><span>14.2%</span></div>
 </div>
+<div class="sm mut">Share is your sales at Contoso Wealth against market opportunity at the firm, both from the data packs.</div>
+</div>
+<div class="sec" data-sec="wholesalers">
+<h2>Wholesalers at the firm · market share</h2>
+<p>Firm share 9.8%. Who is winning at Contoso Wealth and who needs help.</p>
+<div class="card">
+<div class="tt th"><span>Top 5</span><span>Share</span><span>vs LY</span><span>Sales</span><span>Signals</span></div>
+<div class="tt"><span><span data-go="lead:person:Skyler Grant" data-label="Skyler Grant" style="font-weight:600">Skyler Grant</span><span class="rl">West</span></span><span class="up">14.8%</span><span class="up">+2.1 pts</span><span>$6.9M</span><span>31</span></div>
+<div class="tt"><span><span data-go="lead:person:Morgan Vance" data-label="Morgan Vance" style="font-weight:600">Morgan Vance</span><span class="rl">Northeast</span></span><span class="up">13.6%</span><span class="up">+1.4 pts</span><span>$6.2M</span><span>29</span></div>
+<div class="tt"><span><span data-go="lead:person:Rowan Blake" data-label="Rowan Blake" style="font-weight:600">Rowan Blake</span><span class="rl">West</span></span><span class="up">12.2%</span><span class="up">+0.9 pts</span><span>$4.1M</span><span>22</span></div>
+<div class="tt"><span><span data-go="lead:person:Emerson Hale" data-label="Emerson Hale" style="font-weight:600">Emerson Hale</span><span class="rl">West</span></span><span class="up">11.6%</span><span class="up">+0.6 pts</span><span>$3.8M</span><span>20</span></div>
+<div class="tt"><span><span data-go="lead:person:Taylor Brooks" data-label="Taylor Brooks" style="font-weight:600">Taylor Brooks</span><span class="rl">Southeast</span></span><span class="up">11.1%</span><span class="up">+0.4 pts</span><span>$3.3M</span><span>19</span></div>
+</div>
+<div class="card">
+<div class="tt th"><span>Bottom 5</span><span>Share</span><span>vs LY</span><span>Sales</span><span>Signals</span></div>
+<div class="tt"><span><span data-go="lead:person:Riley Hayes" data-label="Riley Hayes" style="font-weight:600">Riley Hayes</span><span class="rl">Southeast · 4 Retention Risk FA/Teams</span></span><span class="dn">5.1%</span><span class="dn">−1.8 pts</span><span>$2.4M</span><span>27</span></div>
+<div class="tt"><span><span data-go="lead:person:Casey Reed" data-label="Casey Reed" style="font-weight:600">Casey Reed</span><span class="rl">Northeast</span></span><span class="dn">5.9%</span><span class="dn">−0.6 pts</span><span>$1.9M</span><span>18</span></div>
+<div class="tt"><span><span data-go="lead:person:Jesse Lane" data-label="Jesse Lane" style="font-weight:600">Jesse Lane</span><span class="rl">Midwest</span></span><span class="am">6.3%</span><span class="dn">−0.2 pts</span><span>$1.6M</span><span>16</span></div>
+<div class="tt"><span><span data-go="lead:person:Avery Cole" data-label="Avery Cole" style="font-weight:600">Avery Cole</span><span class="rl">Southeast</span></span><span class="am">6.8%</span><span class="dn">−0.4 pts</span><span>$1.8M</span><span>17</span></div>
+<div class="tt"><span><span data-go="lead:person:Drew Foster" data-label="Drew Foster" style="font-weight:600">Drew Foster</span><span class="rl">Midwest</span></span><span class="am">7.0%</span><span class="dn">−0.1 pts</span><span>$1.7M</span><span>15</span></div>
+</div>
+<div class="sm mut">Market share at this firm for each wholesaler covering it: their sales at the firm against the firm’s market opportunity in their territory, from the data packs.</div>
 </div>
 <div class="sec" data-sec="signals">
 <h2>Open signals at the firm</h2>
@@ -94,6 +117,7 @@ a{color:#31C48D;text-decoration:none}a:hover{color:#0E9F6E}
 <div class="tr"><span data-go="signal:Performance Advantage" data-label="Performance Advantage">Performance Advantage</span><span class="num">71</span><span>West</span><span class="num">$146M</span></div>
 <div class="tr"><span data-go="signal:Cross-sell" data-label="Cross-sell">Cross-sell</span><span class="num">64</span><span>West</span><span class="num">$121M</span></div>
 <div class="tr"><span data-go="signal:Retention Risk" data-label="Retention Risk">Retention Risk</span><span class="num">38</span><span>Southeast</span><span class="num">$74M</span></div>
+<div class="tr"><span data-go="signal:Focus: Private Credit Fund" data-label="Focus: Private Credit Fund">Focus: Private Credit Fund</span><span class="num">35</span><span>Northeast</span><span class="num">$58M</span></div>
 </div>
 </div>
 <div class="sec" data-sec="act">
