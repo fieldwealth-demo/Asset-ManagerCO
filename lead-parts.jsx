@@ -65,7 +65,7 @@ function MlMixBar({ a, width = 74, seg }) {
       <div style={{ display: 'flex', width, height: 6, borderRadius: 3, overflow: 'hidden', background: 'rgba(255,255,255,0.06)' }}>
         {segs.map(s => <div key={s[0]} style={{ width: `${(s[1] / t) * 100}%`, background: s[2] }} />)}
       </div>
-      <span style={{ minWidth: 26, textAlign: 'right', color: segs[0][2], fontWeight: 600 }}>{lead.toLocaleString()}</span>
+      {!seg && <span style={{ minWidth: 26, textAlign: 'right', color: segs[0][2], fontWeight: 600 }}>{lead.toLocaleString()}</span>}
       {tip && (
         <div style={{ position: 'fixed', left: tip.x + 12, top: tip.y + 12, zIndex: 1000, pointerEvents: 'none', padding: '8px 10px', borderRadius: 8, background: 'rgb(17,24,39)', border: '1px solid rgba(75,85,99,0.7)', boxShadow: '0 10px 30px rgba(0,0,0,0.5)', display: 'flex', flexDirection: 'column', gap: 4, textAlign: 'left' }}>
           {segs.map(s => (
@@ -112,26 +112,33 @@ function MlTeamGrid({ rows, ctx, xf, level, onToggle, M, actualLabel }) {
   const cols = [
     { k: 'region', label: 'Region', v: a => (a.regions ? ML_REGIONS.indexOf(a.regions[0]) : -1), left: true,
       render: a => (a.regions ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 7, height: 7, borderRadius: 2, background: ML_REGION_COLORS[a.regions[0]] }} />{a.regions.map(r => r.replace(/(North|South)(east|west)/, (m, x, y) => x[0] + y[0].toUpperCase()).replace('Midwest', 'MW').replace('West', 'W')).join(' · ')}</span> : '') },
+    { k: 'sales', label: actualLabel, v: a => a.sales, f: mlFmtK, c: v => (v < 0 ? 'rgb(248,113,113)' : ML_INK), b: true },
+    { k: 'growth', label: 'Vs prior', v: a => growth(a), f: v => ML_METRICS.growth.fmt(v), c: v => (v > 0.03 ? 'rgb(52,211,153)' : v < -0.03 ? 'rgb(248,113,113)' : ML_SUBC), tip: 'Sales growth against the prior period' },
+    { k: 'gPct', label: '% to goal', v: a => a.gPct, f: v => `${Math.round(v * 100)}%`, c: v => mlGoalColor(v), b: true, end: true, tip: 'Total sales against the territory goal (annual, prorated by days elapsed)',
+      s: a => `of ${mlFmtK(a.goal)}` },
     { k: 'opp', label: 'Mkt opp.', v: a => a.opp, f: v => M.fmt(v) },
     { k: 'yours', label: 'Yours', v: a => a.yours, f: v => M.fmt(v), c: v => (v < 0 ? 'rgb(248,113,113)' : 'rgb(52,211,153)'), b: true },
     { k: 'share', label: 'Mkt share', v: a => Math.abs(mlPct(a.yours, a.opp)), f: v => lvFmtPct(v), end: true, tip: 'Your share of market opportunity' },
-    { k: 'sales', label: actualLabel, v: a => a.sales, f: mlFmtK, c: v => (v < 0 ? 'rgb(248,113,113)' : ML_INK), b: true },
-    { k: 'growth', label: 'Vs prior', v: a => growth(a), f: v => ML_METRICS.growth.fmt(v), c: v => (v > 0.03 ? 'rgb(52,211,153)' : v < -0.03 ? 'rgb(248,113,113)' : ML_SUBC), end: true, tip: 'Sales growth against the prior period' },
-    { k: 'gPct', label: '% to goal', v: a => a.gPct, f: v => `${Math.round(v * 100)}%`, c: v => mlGoalColor(v), b: true, end: true, tip: 'Total sales against the territory goal (annual, prorated by days elapsed)',
-      s: a => `of ${mlFmtK(a.goal)}` },
     { k: 'focusN', label: 'Focus / FA/Teams', v: a => a.focusN, f: v => v.toLocaleString(), tip: 'Focus FA/Teams on the covered list' },
     L3
-      ? { k: 'segA', label: 'Segments / A · B · C', v: a => a.segA, render: a => <MlMixBar a={a} width={54} seg />, end: true, tip: 'Focus FA/Teams by segment; the figure is Segment A' }
+      ? { k: 'segA', label: 'Segments / A · B · C', v: a => mlPct(a.segA, a.focusN), render: a => <MlMixBar a={a} width={72} seg />, end: true, tip: 'Focus FA/Teams by segment (hover for counts); sorts on the Segment A share' }
       : { k: 'producers', label: 'Producers', v: a => a.producers, render: a => <MlMixBar a={a} width={54} />, end: true },
     { k: 'acts', label: 'Activities / per focus', v: a => a.acts, f: v => Math.round(v).toLocaleString(),
       s: a => `${mlPct(a.acts, a.focusN).toFixed(1)} / FA` },
-    { k: 'coverage', label: 'Covered / engaged', tip: 'Focus FA/Teams with an activity / with engagement', v: a => mlPct(a.covered, a.focusN), f: v => `${Math.round(v * 100)}%`, end: L3,
-      s: a => `${Math.round(mlPct(a.engaged, a.focusN) * 100)}% eng.` },
+    { k: 'coverage', label: L3 ? 'Covered / Seg A covered' : 'Covered / no touch 90d+', tip: L3 ? 'Covered: focus FA/Teams with a sales activity (meeting, event, connected call or 1:1 email). Below: the share of Segment A FA/Teams covered, where coverage matters most.' : 'Covered: focus FA/Teams with a sales activity. Below: focus FA/Teams with no touch in 90+ days.', v: a => mlPct(a.covered, a.focusN), f: v => `${Math.round(v * 100)}%`, end: L3,
+      s: a => (L3 ? `${Math.round(mlPct(a.segAcov, a.segA) * 100)}% Seg A` : `${a.stale.toLocaleString()} stale`) },
+    ...(level >= 2 && window.gdFor ? [
+      { k: 'guided', label: 'Guided % / conv. vs self-dir.', end: true,
+        tip: 'Share of this person\'s activities that were Field-guided (open signal or Segment A/B), and how many times better their Signal + Segment A/B activity converted than their own self-directed activity. Rolling 12.',
+        v: a => { const x = window.gdFor(a.key || null, role, level); return x ? x.guided : 0; }, f: v => `${Math.round(v * 100)}%`,
+        c: v => (v >= 0.6 ? 'rgb(49,196,141)' : v >= 0.45 ? ML_INK : 'rgb(227,160,8)'), b: true,
+        s: a => { const x = window.gdFor(a.key || null, role, level); return x ? `${x.topRatio.toFixed(1)}× self-dir.` : ''; } },
+    ] : []),
     ...(L3 ? [
       { k: 'sigOpp', label: 'Signal opp. / actioned', v: a => a.sigOpp, f: v => lvFmtM(v), c: () => 'rgb(52,211,153)', l3: true, b: true,
         s: a => `${Math.round(mlPct(a.sigAct, a.sigN) * 100)}% actioned` },
-      { k: 'wonK', label: 'Signal won / Seg A cov.', v: a => a.wonK, f: mlFmtK, l3: true,
-        s: a => `${Math.round(mlPct(a.segAcov, a.segA) * 100)}% Seg A` },
+      { k: 'wonK', label: 'Signal won / % of sales', v: a => a.wonK, f: mlFmtK, l3: true, tip: 'Sales attributed to signals that were acted on, and their share of this person\'s sales',
+        s: a => `${Math.round(mlPct(a.wonK, a.inflow) * 100)}% of sales` },
     ] : []),
     ...(level >= 2 && role === 'ext' && window.roiFor ? [
       { k: 'roi', label: 'ROI / sales lift R12', end: true, tip: 'Distribution Intelligence ROI, trailing 12 months: revenue value ÷ Intelligence cost. Data packs and the Field fee split evenly across wholesalers; campaigns and events by members.',
@@ -169,7 +176,7 @@ function MlTeamGrid({ rows, ctx, xf, level, onToggle, M, actualLabel }) {
           {list.map(p => {
             const on = xf.person.includes(p.key);
             return (
-              <tr key={p.key} className="dp-row" onClick={() => onToggle('person', p.key)} style={{ cursor: 'pointer', background: on ? 'rgba(16,185,129,0.10)' : 'transparent', opacity: anySel && !on ? 0.6 : 1 }}>
+              <tr key={p.key} className="dp-row" onClick={() => onToggle('person', p.key)} style={{ cursor: 'pointer', background: on ? 'rgba(14,159,110,0.24)' : 'transparent', boxShadow: on ? 'inset 3px 0 0 rgb(49,196,141)' : 'none', opacity: anySel && !on ? 0.45 : 1 }}>
                 <td style={{ padding: '8px 10px 8px 14px', borderBottom: '1px solid rgba(75,85,99,0.16)', whiteSpace: 'nowrap', fontFamily: 'Inter', fontSize: 12, color: on ? 'rgb(52,211,153)' : ML_INK, fontWeight: on ? 600 : 500 }}>{p.key}</td>
                 {cols.map(c => { const v = c.v(p); return <td key={c.k} style={{ ...tdS(c), color: c.c ? c.c(v) : 'rgb(229,231,235)', fontWeight: c.b ? 600 : 400 }}>{c.render ? c.render(p) : c.f(v)}{c.s && <div style={mlSubS}>{c.s(p)}</div>}</td>; })}
               </tr>
@@ -191,8 +198,8 @@ function MlTeamGrid({ rows, ctx, xf, level, onToggle, M, actualLabel }) {
 /* Rail to the left of the team grid — one swappable dimension, click to filter. */
 function MlDimRail({ level, rowsAll, xf, ctx, M, onToggle }) {
   const keys = ML_XF_KEYS.filter(k => k !== 'person' && (level >= 3 || !ML_DIMS[k].l3));
-  const [dim, setDim] = React.useState(() => { try { const v = localStorage.getItem('amp_leadrail'); return keys.includes(v) ? v : 'region'; } catch (e) { return 'region'; } });
-  React.useEffect(() => { try { localStorage.setItem('amp_leadrail', dim); } catch (e) {} }, [dim]);
+  // Always opens on Region; the picker changes it for the session.
+  const [dim, setDim] = React.useState('region');
   const k = keys.includes(dim) ? dim : 'region';
   const buckets = React.useMemo(() => mlBuckets(mlFilter(rowsAll, xf, ctx.role, k), k, ctx, { ...xf, [k]: [] }), [rowsAll, xf, ctx, k]);
   const tot = buckets.reduce((a, b) => a + b.sales, 0) || 1;
@@ -224,6 +231,7 @@ function MlDimTile({ dim, onDim, dimOptions, rowsAll, xf, ctx, M, onToggle, visi
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <MlPicker value={dim} options={dimOptions} onChange={onDim} title="Change dimension" />
         <span style={{ fontFamily: 'Inter', fontSize: 10, color: ML_DIM, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ctx.measure === 'AUM' ? 'AUM · as of today' : `${ctx.measure} · ${pkShort}`}</span>
+        {sel.length > 0 && <span style={{ marginLeft: 'auto', padding: '1px 8px', borderRadius: 9999, background: 'rgba(14,159,110,0.2)', border: '1px solid rgba(49,196,141,0.6)', color: 'rgb(49,196,141)', fontFamily: 'Inter', fontSize: 10, fontWeight: 600, whiteSpace: 'nowrap' }}>{sel.length === 1 ? (d.label_ ? d.label_(sel[0]) : sel[0]) : `${sel.length} selected`}</span>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 5, paddingBottom: 5, paddingRight: scroll ? lvScrollbarW() : 0, borderBottom: `1px solid ${ML_LINE}` }}>
         <span /><span style={head}>Mkt opp</span><span style={head}>Yours</span><span style={head}>Share</span>
@@ -236,7 +244,9 @@ function MlDimTile({ dim, onDim, dimOptions, rowsAll, xf, ctx, M, onToggle, visi
           return (
             <button key={b.key} onClick={() => onToggle(dim, b.key)} style={{
               display: 'grid', gridTemplateColumns: cols, alignItems: 'center', gap: 5, padding: '3px 0', border: 'none', borderRadius: 6, cursor: 'pointer', textAlign: 'left',
-              background: on ? 'rgba(16,185,129,0.10)' : 'transparent',
+              // Selected rows read clearly: solid green wash + left rule; the rest step back.
+              background: on ? 'rgba(14,159,110,0.24)' : 'transparent', boxShadow: on ? 'inset 3px 0 0 rgb(49,196,141)' : 'none',
+              opacity: sel.length && !on ? 0.45 : 1, transition: 'opacity .15s, background .15s',
             }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontFamily: 'Inter', fontSize: 10.5, fontWeight: on ? 600 : 400, color: on ? 'rgb(52,211,153)' : sel.length ? ML_MUT : 'rgb(209,213,219)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginBottom: 3 }}>{b.label}</div>
@@ -283,8 +293,10 @@ function MlDimTileRow({ level, rowsAll, xf, ctx, M, onToggle, pkShort }) {
 /* ---------- heatmap: salesperson × dimension ---------- */
 
 /* Five-stop ramp (red → amber → green) for the scorecard and heatmap, fed a
-   0..1 percentile rank so every column spreads across the full range. */
-const ML_RAMP = [[239, 68, 68], [249, 115, 22], [234, 179, 8], [132, 204, 22], [16, 185, 129]];
+   0..1 percentile rank so every column spreads across the full range.
+   Field palette: Error #F05252 → orange-400 #FF8A4C → Warning #E3A008 →
+   Primary/400 #31C48D → Primary/500 #0E9F6E. */
+const ML_RAMP = [[240, 82, 82], [255, 138, 76], [227, 160, 8], [49, 196, 141], [14, 159, 110]];
 function mlRamp(t) {
   const x = Math.max(0, Math.min(1, t)) * (ML_RAMP.length - 1);
   const i = Math.min(ML_RAMP.length - 2, Math.floor(x)), f = x - i;
@@ -296,7 +308,7 @@ function mlRank(vals) {
   return v => { if (s.length < 2) return 0.5; let lo = 0; while (lo < s.length && s[lo] < v) lo++; let hi = lo; while (hi < s.length && s[hi] === v) hi++; return ((lo + hi - 1) / 2) / (s.length - 1); };
 }
 
-const ML_HEAT_DIMS = ['vehicle', 'cat', 'channel', 'prodBand', 'prodCat', 'nprod', 'firm', 'product', 'segment'];
+const ML_HEAT_DIMS = ['vehicle', 'cat', 'channel', 'prodBand', 'prodCat', 'nprod', 'firm', 'product', 'segment', 'sigFam', 'sigType'];
 
 function MlHeatmap({ rowsAll, xf, ctx, M, level, onPick, modeSwitch }) {
   const [dim, setDim] = React.useState('vehicle');

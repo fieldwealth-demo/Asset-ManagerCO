@@ -19,26 +19,10 @@ const AI_BUBBLE_USER = 'rgba(16,185,129,0.18)';
 
 /* -- Starter suggestions ----------------------------------------------- */
 const AI_SUGGESTIONS = [
-  {
-    id: 'large-blend-opps',
-    title: 'Top client opportunities in Large Blend',
-    flow: 'large-blend',
-  },
-  {
-    id: 'polk-proposal',
-    title: 'Draft a tailored proposal for Doe Wealth',
-    flow: 'polk-proposal',
-  },
-  {
-    id: 'flow-accel',
-    title: 'Where are net flows accelerating this quarter?',
-    flow: 'flow-accel',
-  },
-  {
-    id: 'redemption-risk',
-    title: 'Clients at risk of redemption',
-    flow: 'redemption-risk',
-  },
+  { id: 'large-blend-opps', title: 'What are my top client opportunities in Large Blend?', flow: 'large-blend' },
+  { id: 'top-nba', title: 'Which next best actions are most likely to convert this month?', flow: 'generic' },
+  { id: 'no-meeting', title: 'Which top-opportunity FA/Teams have had no meeting in 90 days?', flow: 'generic' },
+  { id: 'redemption-risk', title: 'Where are my Retention Risk signals, and how much AUM is exposed?', flow: 'redemption-risk' },
 ];
 
 /* =====================================================================
@@ -155,6 +139,20 @@ const AI_FLOW_GENERIC = [
     ],
   },
 ];
+
+/* Same answers as the Ask Field page: every prompt is answered from the live
+   territory book (ai-signal-answers.jsx + ai-live-answers.jsx). The scripted
+   flows below stay only as a fallback if those modules are missing. */
+function aiLiveSteps(prompt, fallbackFlow) {
+  const ans = window.aiSignalAnswer && window.aiSignalAnswer(prompt);
+  if (!ans) return aiPickFlow(fallbackFlow);
+  const src = (ans.source && ans.source.label) || 'your book';
+  return [
+    { kind:'thinking', text:'Reading your territory book for this.' },
+    { kind:'tool', tool:'book.query', label:'Querying ' + src, detail:'Live · same data as the dashboards' },
+    { kind:'answer', prompt, answer: ans },
+  ];
+}
 
 function aiPickFlow(flow) {
   if (flow === 'large-blend')     return AI_FLOW_LARGE_BLEND;
@@ -338,7 +336,7 @@ function AiResultCard({ step, onAction }) {
    THREAD — runs a flow and reveals each step on a timer
    ===================================================================== */
 
-function AiThread({ entry, onAction }) {
+function AiThread({ entry, onAction, onNav }) {
   const [revealed, setRevealed] = React.useState(0);
   const [doneMap, setDoneMap]   = React.useState({});
 
@@ -385,6 +383,7 @@ function AiThread({ entry, onAction }) {
           if (step.kind === 'thinking') return <AiThinking key={i} text={step.text} />;
           if (step.kind === 'tool')     return <AiToolCall key={i} step={liveStep} />;
           if (step.kind === 'result')   return <AiResultCard key={i} step={step} onAction={onAction} />;
+          if (step.kind === 'answer' && window.AISignalAnswer) return <div key={i} style={{ marginLeft:-6, marginRight:-6 }}><AISignalAnswer prompt={step.prompt} answer={step.answer} onNav={onNav} /></div>;
           return null;
         })}
         {revealed < entry.steps.length && entry.steps[revealed - 1]?.kind !== 'result' && (
@@ -438,7 +437,7 @@ function AIAssistantPanel({ open, onClose, onAction }) {
     setThread(prev => [...prev, {
       id: 'msg-' + Date.now(),
       prompt: suggestion.title,
-      steps: aiPickFlow(suggestion.flow),
+      steps: aiLiveSteps(suggestion.title, suggestion.flow),
     }]);
   };
 
@@ -456,7 +455,7 @@ function AIAssistantPanel({ open, onClose, onAction }) {
     setThread(prev => [...prev, {
       id: 'msg-' + Date.now(),
       prompt: q,
-      steps: aiPickFlow(flow),
+      steps: aiLiveSteps(q, flow),
     }]);
   };
 
@@ -468,6 +467,7 @@ function AIAssistantPanel({ open, onClose, onAction }) {
   };
 
   const handleNewThread = () => setThread([]);
+  const handleNav = (id) => { onClose(); if (window.roiGoPage) roiGoPage(id); else location.hash = id; };
 
   return (
     <>
@@ -560,7 +560,7 @@ function AIAssistantPanel({ open, onClose, onAction }) {
               <div style={{ display:'flex', flexDirection:'column', gap:24 }}>
                 {thread.map((entry) => (
                   <div key={entry.id} className="ai-step">
-                    <AiThread entry={entry} onAction={handleAction} />
+                    <AiThread entry={entry} onAction={handleAction} onNav={handleNav} />
                   </div>
                 ))}
               </div>

@@ -94,6 +94,11 @@ function CampaignBuilderPage({ onViewClient, onGo }) {
     const aud = matched.filter(({ u }) => mkbAudience(u, f, product));
     const inOther = aud.filter(m => m.u.activeCampaign);
     let pool = f.excludeActive ? aud.filter(m => !m.u.activeCampaign) : aud;
+    // The salesperson's 1:1 email wins: FA/Teams their wholesaler emailed in the
+    // last 14 days (outreach, pre- or post-meeting) are always held out.
+    const wDays = (m) => (window.feRecentEmail ? feRecentEmail(m.u.name) : null);
+    const wEmailed = pool.filter(m => wDays(m) != null);
+    pool = pool.filter(m => wDays(m) == null);
     const manualN = pool.filter(m => manual.has(m.u.id)).length;
     pool = pool.filter(m => !manual.has(m.u.id));
     const afterExcl = pool.length;
@@ -111,7 +116,7 @@ function CampaignBuilderPage({ onViewClient, onGo }) {
     const byTerr = ML_REGIONS.flatMap(rg => ML_TEAM[rg].ext.map(w => { const xs = final.filter(m => m.u.wholesaler === w); return { key: w, region: rg, n: xs.length, exp: xs.reduce((a, m) => a + (m.s ? m.s.opp : 0), 0), color: ML_REGION_COLORS[rg] }; })).filter(x => (!f.regions.length || f.regions.includes(x.region))).sort((a, b) => b.n - a.n);
     const bySeg = LV_SEGMENTS.map(s => ({ key: s, n: final.filter(m => m.u.segment === s).length }));
     const byStatus = MK_STATUS.map(s => ({ key: s, n: final.filter(m => m.u.prodCat === s).length }));
-    return { matched, aud, inOther, manualN, afterExcl, unreachable, final, contacts, noEmail, optOut, exp, byRegion, byTerr, bySeg, byStatus, finalSet: new Set(final.map(m => m.u.id)) };
+    return { matched, aud, inOther, wEmailed, manualN, afterExcl, unreachable, final, contacts, noEmail, optOut, exp, byRegion, byTerr, bySeg, byStatus, finalSet: new Set(final.map(m => m.u.id)) };
   }, [sig, sigTypes, product, minConf, f, manual]);
 
   const tableRows = React.useMemo(() => {
@@ -149,7 +154,7 @@ function CampaignBuilderPage({ onViewClient, onGo }) {
   const funnel = [
     [sig === 'none' ? 'National universe' : 'Signal matches', calc.matched.length, sig === 'none' ? 'All FA/Teams Field covers' : `${mkTypesLabel(sig, sigTypes)}${product !== 'any' ? ' · ' + prod.label : ''} · ${minConf}+ confidence`],
     ['After audience filters', calc.aud.length, filterN ? `${filterN} filter${filterN === 1 ? '' : 's'} applied` : 'No filters'],
-    ['After exclusions', calc.afterExcl, `${f.excludeActive ? mkNum(calc.inOther.length) + ' in other active campaigns' : 'Other campaigns kept'}${calc.manualN ? ` · ${calc.manualN} removed by hand` : ''}`],
+    ['After exclusions', calc.afterExcl, `${f.excludeActive ? mkNum(calc.inOther.length) + ' in other active campaigns' : 'Other campaigns kept'} · ${mkNum(calc.wEmailed.length)} emailed by their wholesaler in the last 14 days${calc.manualN ? ` · ${calc.manualN} removed by hand` : ''}`],
     ['Reachable by email', calc.afterExcl - calc.unreachable, `${mkNum(calc.unreachable)} with no valid, opted-in email auto-excluded`],
     ['Campaign FA/Teams', calc.final.length, f.cap ? `Capped at ${mkNum(f.cap)} by ${{ exp: 'expected $', conf: 'confidence', aum: 'AUM' }[f.rankBy]}` : 'No cap'],
   ];

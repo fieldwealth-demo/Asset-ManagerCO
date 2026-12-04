@@ -189,7 +189,9 @@ const ML_ROWS = (() => {
   });
   ML_REGIONS.forEach(rg => {
     const list = out.filter(x => x.region === rg && x.focus).sort((a, b) => b.addr - a.addr);
-    list.forEach((x, i) => { const p = i / list.length; x.segment = p < 0.22 ? 'A' : p < 0.55 ? 'B' : 'C'; });
+    // The covered focus list is built from the model's best FA/Teams, so most
+    // of it is Segment A, a smaller band B and only a few C.
+    list.forEach((x, i) => { const p = i / list.length; x.segment = p < 0.56 ? 'A' : p < 0.86 ? 'B' : 'C'; });
   });
   return out;
 })();
@@ -215,11 +217,19 @@ const ML_DIMS = {
   prodBand: { label: 'Rolling 12 production', of: r => r.prodBand, order: () => LV_PROD_BANDS.slice().reverse(), label_: k => (k === '$0' ? '$0 (prospect)' : k), color: k => LV_PROD_BAND_COLORS[k] },
   nprod:    { label: '# of products', of: r => { const n = Math.round(r.nProd || 0); return !n ? '0' : n >= 5 ? '5+' : String(n); }, order: () => ['5+', '4', '3', '2', '1', '0'], label_: k => (k === '0' ? '0 (prospect)' : k === '1' ? '1 product' : `${k} products`), color: k => ({ '5+': 'rgb(16,185,129)', 4: 'rgb(52,211,153)', 3: 'rgb(45,212,191)', 2: 'rgb(96,165,250)', 1: 'rgb(251,191,36)', 0: 'rgb(148,163,184)' }[k]) },
   segment:  { label: 'Segment',           of: r => r.segment, order: () => LV_SEGMENTS, l3: true, label_: k => `Segment ${k}`, color: k => (LV_SEG_META[k] ? LV_SEG_META[k].dot : 'rgb(148,163,184)') },
+  // Signal dimensions: a row qualifies when it holds a matching open signal, and
+  // every signal figure on the page (opp., counts, won) narrows to those signals.
+  sigFam:   { label: 'Signal family',     sig: 'family', order: () => ML_FAMILIES, l3: true, color: k => ML_FAM_COLORS[k] || 'rgb(167,139,250)' },
+  sigType:  { label: 'Signal type',       sig: 'type', l3: true, color: k => ML_FAM_COLORS[(LV_SIG_META[k] || {}).group] || 'rgb(167,139,250)' },
 };
+const ML_SIG_KEYS = ['sigFam', 'sigType'];
+function mlSigOk(s, sx, skip) {
+  return ML_SIG_KEYS.every(k => k === skip || !sx || !sx[k] || !sx[k].length || sx[k].includes(s[ML_DIMS[k].sig]));
+}
 const ML_XF_KEYS = Object.keys(ML_DIMS);
 const ML_MIX_KEYS = ['vehicle', 'cat', 'product', 'focus'];
 const mlEmptyXf = () => ML_XF_KEYS.reduce((a, k) => (a[k] = [], a), {});
-const mlKeyOf = (r, dim, role) => (ML_DIMS[dim].person ? r[role] : ML_DIMS[dim].of(r));
+const mlKeyOf = (r, dim, role) => (ML_DIMS[dim].person ? r[role] : ML_DIMS[dim].of ? ML_DIMS[dim].of(r) : null);
 
 const mlFocusNorm = (n) => String(n || '').toLowerCase().replace(/^(int\.|intermediate)\s*/, '').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
 function mlFocusGroup(cat) {
@@ -266,9 +276,10 @@ function mlMixW(row, xf, skip) {
 }
 function mlPass(row, xf, role, skip) {
   for (const k of ML_XF_KEYS) {
-    if (k === skip || ML_DIMS[k].mix || !xf[k].length) continue;
+    if (k === skip || ML_DIMS[k].mix || ML_DIMS[k].sig || !xf[k].length) continue;
     if (!xf[k].includes(mlKeyOf(row, k, role))) return false;
   }
+  if (ML_SIG_KEYS.some(k => k !== skip && xf[k] && xf[k].length) && !row.signals.some(s => mlSigOk(s, xf, skip))) return false;
   return mlMixW(row, xf, skip) > 0;
 }
 const mlFilter = (rows, xf, role, skip) => rows.filter(r => mlPass(r, xf, role, skip));
@@ -310,6 +321,7 @@ function mlAdd(a, row, w, ctx) {
   else if (row.segment === 'C') a.segC += 1;
   row.signals.forEach(s => {
     if (s.conf < ctx.minConf) return;
+    if (ctx.sigXf && !mlSigOk(s, ctx.sigXf, ctx.sigSkip)) return;
     a.sigN += 1; a.sigOpp += s.opp * w; a.confW += s.conf * s.opp * w;
     a.fam[s.family] = (a.fam[s.family] || 0) + s.opp * w;
     if (s.actioned) a.sigAct += 1;
@@ -331,6 +343,15 @@ function mlBuckets(rows, dim, ctx, xf) {
   const by = {};
   const get = (k) => (by[k] || (by[k] = { key: k, label: d.label_ ? d.label_(k) : k, color: (d.color && d.color(k)) || 'rgb(52,211,153)', ...mlEmpty() }));
   rows.forEach(r => {
+    if (d.sig) {
+      // One bucket per signal family/type the row holds; each bucket counts only
+      // its own signals (other signal filters still apply, this one never does).
+      const w = xf ? mlMixW(r, xf) : 1;
+      if (w <= 0) return;
+      const ks = [...new Set(r.signals.filter(s => s.conf >= ctx.minConf && mlSigOk(s, ctx.sigXf, dim)).map(s => s[d.sig]))];
+      ks.forEach(k => mlAdd(get(k), r, w, { ...ctx, sigXf: { ...(ctx.sigXf || {}), [dim]: [k] }, sigSkip: null }));
+      return;
+    }
     if (d.mix) {
       const other = ML_MIX_KEYS.filter(k => k !== d.mix && xf && xf[k].length);
       const acc = {};
@@ -406,5 +427,5 @@ Object.assign(window, {
   mlFocusRows, mlGoal, mlGoalColor, mlFocusGroup, ML_SKILL,
   ML_REGIONS, ML_REGION_COLORS, ML_TEAM, ML_SPECS, ML_PEOPLE, ML_ROLE_KEYS, ML_ROLE_LABEL, ML_ROLE_ONE, ML_ROLE_COLOR,
   ML_ROWS, ML_DIMS, ML_XF_KEYS, ML_METRICS, ML_FAMILIES, ML_FAM_COLORS, ML_PK_FRAC,
-  mlEmptyXf, mlKeyOf, mlMixW, mlPass, mlFilter, mlActual, mlEmpty, mlAdd, mlSum, mlBuckets, mlPct, mlFmtK, mlValAt, mlCatOf,
+  ML_SIG_KEYS, mlSigOk, mlEmptyXf, mlKeyOf, mlMixW, mlPass, mlFilter, mlActual, mlEmpty, mlAdd, mlSum, mlBuckets, mlPct, mlFmtK, mlValAt, mlCatOf,
 });

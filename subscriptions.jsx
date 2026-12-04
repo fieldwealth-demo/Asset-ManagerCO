@@ -62,7 +62,7 @@ const SUB_TYPES = {
     file: 'emails/Strategic Account Brief.html',
     outlook: 'emails/Strategic Account Brief - Outlook.html',
     subject: 'Strategic Account Brief · Contoso Wealth up 9% MTD, 3 items to act on',
-    sections: [['overnight', 'What changed'], ['regions', 'By region'], ['teams', 'Top FA/Teams'], ['signals', 'Open signals'], ['act', 'Act on next']],
+    sections: [['overnight', 'What changed'], ['regions', 'By region'], ['vehicles', 'By vehicle'], ['wholesalers', 'Wholesalers by market share'], ['signals', 'Open signals'], ['act', 'Act on next']],
   },
   dash: {
     label: 'Current dashboard', cadence: 'Custom', icon: 'table-cells-large', dash: true,
@@ -147,8 +147,34 @@ function subLoad() {
   return v;
 }
 function subSave(subs) { try { localStorage.setItem(SUB_LS, JSON.stringify(subs)); } catch (e) {} }
+/* Data period: what a brief's figures cover, set apart from when it arrives.
+   'auto' follows the delivery (daily/weekly: month to date; monthly: the prior
+   full month); the others pin it. Leadership briefs only. */
+const SUB_PERIODS = [['auto', 'Match delivery'], ['mtd', 'Month to date'], ['prevMonth', 'Prior full month'], ['prevWeek', 'Prior week'], ['qtd', 'Quarter to date'], ['ytd', 'Year to date'], ['custom', 'Custom range']];
+const SUB_PERIOD_TYPES = ['lbrief', 'lmonthly', 'sabrief'];
+const SUB_MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function subPeriodKey(s) {
+  const k = s.period || 'auto';
+  if (k !== 'auto') return k;
+  return subEff(s) === 'monthly' ? 'prevMonth' : 'mtd';
+}
+function subPeriodShort(s) {
+  const k = subPeriodKey(s), now = new Date();
+  if (k === 'prevMonth') return SUB_MON[(now.getMonth() + 11) % 12];
+  if (k === 'custom') {
+    const f = (v) => { if (!v) return '…'; const d = new Date(v + 'T12:00:00'); return `${SUB_MON[d.getMonth()].slice(0, 3)} ${d.getDate()}`; };
+    return `${f(s.pFrom)}\u2013${f(s.pTo)}`;
+  }
+  return { mtd: 'MTD', prevWeek: 'Last week', qtd: 'QTD', ytd: 'YTD' }[k] || 'MTD';
+}
+function subPeriodText(s) {
+  const k = subPeriodKey(s), sh = subPeriodShort(s);
+  return { mtd: 'month to date', prevMonth: `the prior full month (${sh})`, prevWeek: 'the prior week', qtd: 'quarter to date', ytd: 'year to date', custom: sh }[k];
+}
 function subUrl(s, extra = '') {
   const t = SUB_TYPES[s.type];
+  // Only a period the user pinned changes the brief's labels; 'auto' keeps the template's own.
+  if (SUB_PERIOD_TYPES.includes(s.type) && s.period && s.period !== 'auto') extra += '&plabel=' + encodeURIComponent(subPeriodShort(s));
   const hide = t.sections.map(([k]) => k).filter(k => s.sections && k in s.sections && !s.sections[k]);
   const lbl = subScopeLabel(s);
   const showLbl = lbl !== 'My territory' && s.type === 'dash';
@@ -351,7 +377,7 @@ function SubscribeDrawer({ open, initial, ctx, onClose, onSave, onDelete }) {
   const scopeAny = scope.segments.length + scope.firms.length + scope.focus.length > 0;
   const toggleDay = (d) => set({ days: s.days.includes(d) ? s.days.filter(x => x !== d) : SUB_DAYS.filter(x => x === d || s.days.includes(x)) });
   const toggleRecip = (r) => set({ recipients: s.recipients.includes(r) ? s.recipients.filter(x => x !== r) : [...s.recipients, r] });
-  const secOn = t.sections.filter(([k]) => s.sections[k]).length;
+  const secOn = t.sections.filter(([k]) => s.sections[k] !== false).length;
   const canSave = s.recipients.length > 0 && secOn > 0 && (eff !== 'brief' || s.days.length > 0) && (s.type !== 'sabrief' || scope.firms.length > 0);
 
   return (
@@ -449,10 +475,30 @@ function SubscribeDrawer({ open, initial, ctx, onClose, onSave, onDelete }) {
               </div>
             </div>
 
+            {SUB_PERIOD_TYPES.includes(s.type) && (
+              <div>
+                <div style={subLabel}>Data period</div>
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                  {SUB_PERIODS.map(([k, l]) => <SubChip key={k} on={(s.period || 'auto') === k} onClick={() => set({ period: k })}>{k === 'auto' ? `${l} (${subEff(s) === 'monthly' ? 'prior month' : 'MTD'})` : l}</SubChip>)}
+                </div>
+                {s.period === 'custom' && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                    {[['pFrom', 'From'], ['pTo', 'To']].map(([k, l], i) => (
+                      <React.Fragment key={k}>
+                        {i > 0 && <span style={{ fontFamily: 'Inter', fontSize: 11, color: SUB_DIM }}>to</span>}
+                        <input type="date" aria-label={l} value={s[k] || ''} onChange={e => set({ [k]: e.target.value })} style={{ height: 28, padding: '0 8px', borderRadius: 6, background: 'rgba(0,0,0,0.3)', border: `1px solid ${SUB_LINE}`, color: SUB_INK, fontFamily: 'Inter', fontSize: 12, colorScheme: 'dark' }} />
+                      </React.Fragment>
+                    ))}
+                  </div>
+                )}
+                <div style={{ fontFamily: 'Inter', fontSize: 10.5, color: SUB_DIM, marginTop: 8, lineHeight: 1.5 }}>Figures cover {subPeriodText(s)}, whatever day the brief arrives.</div>
+              </div>
+            )}
+
             <div>
               <div style={{ ...subLabel, display: 'flex' }}><span style={{ flex: 1 }}>Sections</span><span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400, color: SUB_DIM }}>{secOn} of {t.sections.length}</span></div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {t.sections.map(([k, l]) => <SubCheck key={k} on={!!s.sections[k]} label={l} onClick={() => set({ sections: { ...s.sections, [k]: !s.sections[k] } })} />)}
+                {t.sections.map(([k, l]) => <SubCheck key={k} on={s.sections[k] !== false} label={l} onClick={() => set({ sections: { ...s.sections, [k]: s.sections[k] === false } })} />)}
               </div>
             </div>
 

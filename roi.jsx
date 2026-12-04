@@ -27,7 +27,7 @@ const ROI_SERIES = {
 // Standalone status-quo check: total sales above the 3-yr trend, from total sales only (not the ROI ledger)
 const ROI_TREND_GAP = [0.002, 0.004, 0.006, 0.008, 0.012, 0.018, 0.026, 0.033, 0.039, 0.044, 0.048, 0.051, 0.052, 0.053, 0.054, 0.055, 0.055, 0.056, 0.056, 0.057, 0.057, 0.058, 0.058, 0.059];
 const ROI_MLBL = (i) => { const t = ROI_GOLIVE.m + i; return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][t % 12] + ' ' + String(ROI_GOLIVE.y + Math.floor(t / 12)).slice(2); };
-const ROI_PERIODS = { R12: 'Trailing 12 months', YTD: 'Year to date', Q: 'Last 3 months', ITD: 'Since go-live' };
+const ROI_PERIODS = { R12: 'Trailing 12 months', YTD: 'Year to date', Q: 'Last 3 months', ITD: 'Since go-live', QTD: 'Quarter to date', M: 'Last month' };
 const ROI_BACKTEST = { hitX: 1.6, months: 12, faTeams: 2140 }; // signal validation on history: flagged vs. unflagged sales vs. run rate
 const ROI_WIN_F = { 90: 0.62, 180: 1, 365: 1.12 };
 const ROI_VEH = [['mf', 'Mutual funds & ETFs', '25–33%, 3–4 yr life'], ['sma', 'SMAs', '~20%, 5 yr life'], ['pvt', 'Private funds', '7–10 yr life']];
@@ -128,6 +128,8 @@ function roiRange(period, live) {
   if (period === 'ITD') return [1, live];
   if (period === 'Q') return [Math.max(1, live - 2), live];
   if (period === 'YTD') { let a = live; while (a > 1 && (ROI_GOLIVE.m + a - 1) % 12 !== 0) a--; return [a, live]; }
+  if (period === 'QTD') { let a = live; while (a > 1 && (ROI_GOLIVE.m + a - 1) % 3 !== 0) a--; return [a, live]; }
+  if (period === 'M') return [live, live];
   return [Math.max(1, live - 11), live];
 }
 function roiCalc(s, level, opt = {}) {
@@ -309,15 +311,17 @@ function RoiPath({ r }) {
 /* ---- ROI by component: full credit per component, each sale counted once in the total ---- */
 const ROI_SIG_DATA = { // acted share, lift (acted ÷ expected), weight in signal sales lift (full credit)
   'Performance Advantage': [0.58, 2.6, 0.22], 'Fee Advantage': [0.36, 1.4, 0.08], 'Focus: Core Equity ETF': [0.44, 1.7, 0.12], 'Focus: Muni Ladder SMA': [0.47, 1.9, 0.12],
-  'Focus: Private Credit Fund': [0.40, 1.8, 0.07], 'Upsell': [0.52, 2.2, 0.17], 'Cross-sell': [0.45, 1.6, 0.09], 'Fallen Angel': [0.41, 1.5, 0.07], 'Meeting Opportunity': [0.50, 1.3, 0.06], 'Retention Risk': [0.63, 1.89, 0],
+  'Focus: Private Credit Fund': [0.40, 1.8, 0.07], 'Upsell': [0.52, 2.2, 0.17], 'Cross-sell': [0.45, 1.6, 0.09], 'Fallen Angel': [0.41, 1.5, 0.07], 'Meeting Opportunity': [0.50, 1.3, 0.06], 'Retention Risk': [0.63, 1.89, 0], 'Rising Practice': [0.38, 1.6, 0.03],
 };
 // conversion: share of acted-on signals followed by a sale (retention: assets kept) within 90 days
-const ROI_SIG_CONV = { 'Performance Advantage': 0.34, 'Fee Advantage': 0.19, 'Focus: Core Equity ETF': 0.24, 'Focus: Muni Ladder SMA': 0.27, 'Focus: Private Credit Fund': 0.21, 'Upsell': 0.31, 'Cross-sell': 0.22, 'Fallen Angel': 0.20, 'Meeting Opportunity': 0.15, 'Retention Risk': 0.34 };
+const ROI_SIG_CONV = { 'Performance Advantage': 0.34, 'Fee Advantage': 0.19, 'Focus: Core Equity ETF': 0.24, 'Focus: Muni Ladder SMA': 0.27, 'Focus: Private Credit Fund': 0.21, 'Upsell': 0.31, 'Cross-sell': 0.22, 'Fallen Angel': 0.20, 'Meeting Opportunity': 0.15, 'Retention Risk': 0.34, 'Rising Practice': 0.18 };
 const ROI_PACK_CONV = { ssnc_office: 0.25, ssnc_teams: 0.23, ms: 0.30, ubs: 0.27, lpl: 0.25, broadridge: 0.21 };
 // acted on: share of the FA/Teams in each pack that the sales team engaged in the period
 const ROI_PACK_ACTED = { ssnc_office: 0.38, ssnc_teams: 0.33, ms: 0.46, ubs: 0.41, lpl: 0.35, broadridge: 0.29 };
 // segments: [share of ledger, lift, acted share, conversion]
-const ROI_SEGS = [['Segment A', 0.45, 2.1, 0.61, 0.33], ['Segment B', 0.30, 1.6, 0.48, 0.24], ['Segment C', 0.15, 1.25, 0.35, 0.15], ['Non-segmented', 0.10, 1.1, 0.22, 0.08]];
+// segments: [share of attributed sales, lift (attributed ÷ expected), acted share, conversion]
+// A and B carry most of the attributed sales and nearly all of the lift.
+const ROI_SEGS = [['Segment A', 0.55, 3.1, 0.66, 0.38], ['Segment B', 0.30, 1.6, 0.45, 0.19], ['Segment C', 0.11, 1.15, 0.28, 0.08], ['Non-Segmented', 0.04, 1.02, 0.12, 0.03]];
 const ROI_PROD_FEE = { 'Focus: Core Equity ETF': 0.0030, 'Focus: Muni Ladder SMA': 0.0040, 'Focus: Private Credit Fund': 0.0110 };
 const ROI_PACK_LIFT = { ssnc_office: [0.30, 1.8], ssnc_teams: [0.18, 1.7], ms: [0.38, 2.0], ubs: [0.24, 1.9], lpl: [0.20, 1.8], broadridge: [0.10, 1.6] };
 const ROI_SIG_OVERLAP = 1.15; // the same sale often follows more than one signal type
@@ -338,6 +342,9 @@ function roiComponents(r, s) {
     return roiRow(t, { lift: sigPool * w / wSum, liftX, acted: L1 ? null : acted, conv: L1 ? null : ROI_SIG_CONV[t], fee: ROI_PROD_FEE[t], tag: L1 ? 'indicative' : null }, r, s);
   });
   const sigDedup = L1 ? r.ind : r.sig + r.ret;
+  // Comparison row: activity on FA/Teams with no open signal. Shown under Signals, never added to totals.
+  // Attributed = sales that followed activity on FA/Teams with no open signal; lift over their run rate is small.
+  const noSig = L1 ? null : { ...roiRow('No signal (comparison)', { lift: r.flows * 0.008, liftX: 1.03, acted: 0.18, conv: 0.05, sub: 'not counted in totals' }, r, s), cmp: true };
   // Data packs
   const pool = L1 ? r.ind : r.flows;
   const packs = roiPacks().map(p => { const [f, liftX] = ROI_PACK_LIFT[p.id] || [0.1, 1.7]; return roiRow(p.name, { lift: pool * f, liftX, acted: L1 ? null : ROI_PACK_ACTED[p.id], conv: L1 ? null : ROI_PACK_CONV[p.id], sub: p.provider, cost: (+s.packCost[p.id] || 0) * r.M / 12 * r.kC, tag: L1 ? 'indicative' : null }, r, s); });
@@ -346,17 +353,18 @@ function roiComponents(r, s) {
   if (r.level >= 2) ROI_EVENTS.forEach(([n, cost, fas, fu, l]) => ce.push(roiRow(n, { lift: l * scaleE, liftX: 1 + (l / Math.max(fas, 1)) * 2.4, acted: fu / fas, conv: Math.min(0.5, 0.06 + l / fas * 1.6), cost: cost * r.M / 12 * r.kCE, sub: 'Event' }, r, s)));
   if (r.level >= 3) roiCampaigns().forEach(c => ce.push(roiRow(c.name, { lift: c.liftD * r.kL, base: c.baseline * r.kL, liftX: c.baseline ? c.attributed / c.baseline : 0, acted: c.engaged, conv: Math.min(0.4, 0.04 + (c.baseline ? c.liftD / c.baseline : 0) * 0.6), cost: ((c.costK || 0) + 5) * r.kCE, sub: 'Campaign' + (c.status === 'Active' ? ' · active' : '') }, r, s)));
   const ceSum = ce.reduce((a, x) => a + x.lift, 0);
-  const segs = r.level >= 3 ? ROI_SEGS.map(([n, f, liftX, acted, conv]) => roiRow(n, { lift: pool * f, liftX, acted, conv, sub: n === 'Non-segmented' ? 'FA/Teams outside the model' : null }, r, s)) : [];
-  const sumAll = [...signals, ...packs, ...ce, ...segs].reduce((a, x) => a + x.lift, 0);
+  const segs = r.level >= 3 ? ROI_SEGS.map(([n, f, liftX, acted, conv]) => roiRow(n, { lift: pool * 2 * f * (liftX - 1) / liftX, liftX, acted, conv, sub: n === 'Non-Segmented' ? 'FA/Teams outside the model' : null }, r, s)).map(x => (x.name === 'Non-Segmented' ? { ...x, cmp: true, sub: 'not counted in totals' } : x)) : [];
+  const segsIn = segs.filter(x => !x.cmp);
+  const sumAll = [...signals, ...packs, ...ce, ...segsIn].reduce((a, x) => a + x.lift, 0);
   const wavg = (rows, key) => { const ok = rows.filter(x => x[key] != null); const w = ok.reduce((a, x) => a + x.lift, 0); return w ? ok.reduce((a, x) => a + x[key] * x.lift, 0) / w : null; };
   const dedup = (rows, lift, cost) => { const k = rows.reduce((a, x) => a + x.lift, 0); const f = k ? lift / k : 0; const base = rows.reduce((a, x) => a + x.base, 0) * f; const fee = s.feeBps / 10000; return { lift, base, attributed: base + lift, liftPct: base ? lift / base : 0, rev: lift * fee, revPct: base ? lift / base : 0, cost, roi: cost ? lift * fee * r.pv * 1000 / cost : null, acted: wavg(rows, 'acted'), conv: wavg(rows, 'conv') }; };
   const groups = [
-    { key: 'sig', name: 'Signals', note: 'By signal type, as on the Signals dashboard', rows: signals, tot: dedup(signals, sigDedup, null) },
+    { key: 'sig', name: 'Signals', note: 'By signal type, as on the Signals dashboard', rows: noSig ? [...signals, noSig] : signals, tot: dedup(signals, sigDedup, null) },
     { key: 'pack', name: 'Data packs', note: 'Each pack credited with every sale its data fed', rows: packs, tot: dedup(packs, pool * (L1 ? 1 : 1 - ROI_CRM_ONLY), packs.reduce((a, x) => a + (x.cost || 0), 0)) },
-    ...(segs.length ? [{ key: 'seg', name: 'Segmentation', note: 'By segment; each FA/Team sits in one, so rows add to the total', rows: segs, tot: dedup(segs, pool, null) }] : []),
+    ...(segs.length ? [{ key: 'seg', name: 'Segmentation', note: 'By segment; each FA/Team sits in one, so rows add to the total', rows: segs, tot: dedup(segsIn, pool, null) }] : []),
     ...(ce.length ? [{ key: 'ce', name: 'Campaigns & events', note: 'From the CRM campaign: members, follow-up, cost', rows: ce, tot: dedup(ce, ceSum * 0.85, ce.reduce((a, x) => a + (x.cost || 0), 0)) }] : []),
   ];
-  const total = dedup([...signals, ...packs, ...ce, ...segs], pool, r.costTotal * 1000);
+  const total = dedup([...signals, ...packs, ...ce, ...segsIn], pool, r.costTotal * 1000);
   return { groups, total, sumAll, overlap: sumAll - pool };
 }
 
@@ -388,9 +396,9 @@ function RoiComponents({ r, s }) {
                 {cells(g.tot).map((c, i) => <td key={i} style={td(i + 1, { fontWeight: 700, color: ROI_C.ink })}>{c}</td>)}
               </tr>
               {open[g.key] && g.rows.map(x => (
-                <tr key={x.name} style={{ opacity: x.dim ? 0.6 : 1 }}>
-                  <td style={td(0, { paddingLeft: 40, color: ROI_C.ink })}>{x.name}{x.sub && <span style={{ marginLeft: 6, fontSize: 10.5, color: ROI_C.mut }}>{x.sub}</span>}{x.tag && <span style={{ marginLeft: 6 }}><RoiTag kind={x.tag} /></span>}</td>
-                  {cells(x).map((c, i) => <td key={i} style={td(i + 1)}>{c}</td>)}
+                <tr key={x.name} style={{ opacity: x.dim ? 0.6 : 1, borderTop: x.cmp ? '1px dashed rgba(156,163,175,0.5)' : undefined }}>
+                  <td style={td(0, { paddingLeft: 40, color: x.cmp ? ROI_C.mut : ROI_C.ink })}>{x.cmp && <span style={{ marginRight: 8, padding: '1px 7px', borderRadius: 9999, border: '1px solid rgba(156,163,175,0.6)', color: ROI_C.mut, fontSize: 9.5, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase' }}>Baseline</span>}{x.name}{x.sub && <span style={{ marginLeft: 6, fontSize: 10.5, color: ROI_C.mut }}>{x.sub}</span>}{x.tag && <span style={{ marginLeft: 6 }}><RoiTag kind={x.tag} /></span>}</td>
+                  {cells(x).map((c, i) => <td key={i} style={td(i + 1, x.cmp ? { color: ROI_C.mut } : undefined)}>{c}</td>)}
                 </tr>
               ))}
             </React.Fragment>
@@ -409,17 +417,35 @@ function RoiComponents({ r, s }) {
 }
 
 /* Sales team impact: a high-level talking point, always rolling 12 months, refreshed monthly. */
-function RoiActivities({ r }) {
+function RoiActivities({ r, view }) {
   if (r.level < 2) return <RoiLocked phase={2} text="Sales team impact comes from your CRM activity in Phase 2: how FA/Teams the team engages compare with those it doesn't." />;
   const k = r.level >= 3 ? 1 : 0.9;
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 10 }}>
-        <RoiKpi label="Sales lift, FA/Teams engaged" value={`+${Math.round(24 * k)}%`} strong sub="Over run rate, FA/Teams with a meeting, event, connected call or 1:1 email" />
-        <RoiKpi label="Sales lift, not engaged" value="−3%" tone={ROI_C.mut} sub="Same period, FA/Teams the team didn't engage" />
-        <RoiKpi label="Sales per activity" value="$68K" sub="Sales following each counted activity" />
-        <RoiKpi label="Conversion rate" value="9.5%" sub="Activities followed by a sale within 90 days" />
+        <RoiKpi label="Sales lift, FA/Teams engaged" value={`+${Math.round(24 * k)}%`} strong sub="Over run rate, any FA/Team with a meeting, event, connected call or 1:1 email: all four buckets below, blended" />
+        <RoiKpi label="Sales lift, not engaged" value="−3%" tone={ROI_C.mut} sub="FA/Teams with no activity at all in the period" />
+        {(() => { const gx = window.gdFor ? gdFor(null, 'ext', r.level) : null; const bl = (f, d) => (gx ? Object.values(gx.cells).reduce((a, c) => a + c.share * c[f], 0) : d); return (<>
+        <RoiKpi label="Sales per activity" value={`$${Math.round(bl('spa', 68))}K`} sub="Sales following each counted activity, all buckets" />
+        <RoiKpi label="Conversion rate" value={`${(bl('conv', 0.095) * 100).toFixed(1)}%`} sub="Activities followed by a sale within 90 days, all buckets" />
+        </>); })()}
       </div>
+      {window.GuidedMatrix && (() => {
+        const v = view || { region: 'National', person: '' };
+        const x = v.person ? gdFor(v.person, 'ext', r.level) : v.region && v.region !== 'National' ? gdRegion(v.region, 'ext', r.level) : gdFor(null, 'ext', r.level);
+        if (!x) return null;
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 12, marginTop: 2, borderTop: `1px solid ${ROI_C.line}` }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+              <span style={{ fontFamily: 'Inter', fontSize: 12.5, fontWeight: 600, color: ROI_C.ink }}>Where the engaged activity went</span>
+              <span style={{ fontFamily: 'Inter', fontSize: 11.5, color: ROI_C.mut }}>Signal + Segment A/B against self-directed activity</span>
+            </div>
+            {window.GuidedHeadTiles && <GuidedHeadTiles x={x} />}
+            <GuidedMatrix x={x} compact />
+            <div style={{ fontFamily: 'Inter', fontSize: 11, color: ROI_C.mut, lineHeight: 1.5 }}>{GD_NOTE}</div>
+          </div>
+        );
+      })()}
       <div style={{ fontFamily: 'Inter', fontSize: 11, color: ROI_C.mut, lineHeight: 1.5 }}>Rolling 12 months, refreshed monthly, across every FA/Team whether or not a signal was involved. Engaged FA/Teams outgrew their run rate by {Math.round(27 * k)} points more than those the team didn't reach: the value of the team's time with clients.</div>
     </div>
   );
@@ -458,9 +484,9 @@ function roiStatusChart(r, view) {
   };
 }
 function RoiStatusQuo({ r, s }) {
-  const view = s.sqView === 'sales' ? 'sales' : 'aum';
+  // Sales only: AUM isn't tracked, so there's no AUM view here.
+  const view = 'sales';
   const opt = React.useMemo(() => roiStatusChart(r, view), [JSON.stringify(s), r.level]);
-  const incNow = r.trendAum[r.live - 1], incYr = r.trendAum[Math.max(0, r.live - 13)];
   const mkt = (s.mkt || 0) / 100, field = r.sqP ? (r.actP - r.sqP) / r.sqP : 0, yours = mkt + field;
   const explained = yours > 0 ? field / yours : 0;
   const gap = s.goal / 100 - mkt, closed = gap > 0 ? field / gap : 0;
@@ -469,8 +495,7 @@ function RoiStatusQuo({ r, s }) {
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(380px,1fr))', gap: 16, padding: 16 }}>
       <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <TabPills options={['aum', 'sales']} labels={{ aum: 'AUM', sales: 'Monthly sales' }} value={view} onChange={v => roiSet({ sqView: v })} />
-          <span style={{ fontFamily: 'Inter', fontSize: 11, color: ROI_C.mut }}>{view === 'aum' ? `AUM above trend ${roiM(incNow)}${r.live > 12 ? `, up from ${roiM(incYr)} a year ago` : ''}` : 'Each month\'s lift is new sales above trend'}</span>
+          <span style={{ fontFamily: 'Inter', fontSize: 11, color: ROI_C.mut }}>Monthly sales against your 3-year trend · each month's lift is new sales above trend</span>
         </div>
         <HC options={opt} style={{ height: 230 }} />
       </div>
@@ -496,9 +521,9 @@ const ROI_BEHAVIOR = [
   ['Signals acted on', null, 49, '%', 'Of signals issued, worked within 30 days'],
   ['Segment A coverage', 62, 81, '%', 'Segment A FA/Teams with a meeting or call in the period'],
   ['Avg ticket size, signal sales', '$412K', '$548K', '', 'Average sale after an acted-on signal vs. average sale before'],
-  ['Meeting-to-sale conversion', 5.1, 7.4, '%', 'Meetings followed by a sale within 90 days'],
+  ['Meeting-to-sale conversion', 11.2, 18.6, '%', 'Meetings followed by a sale within 90 days'],
   ['Days to first sale', 96, 71, ' days', 'From first meeting to first sale with a new FA/Team', true],
-  ['FA/Teams covered per wholesaler', 118, 142, '', 'Unique FA/Teams with an activity, per external'],
+  ['Prospect-to-producer conversion', 8.1, 15.3, '%', 'Prospects worked in the period that became producers within 12 months (+89%)'],
 ];
 /* Behavior metrics follow the selected region or wholesaler, from their own FA/Teams' signals and activity. */
 const __roiBeh = {};
@@ -521,16 +546,16 @@ function roiBehaviorRows(view) {
   const [, a1] = up(49, null, N.acted ? X.acted / N.acted : 1);
   const [b2, a2] = up(81, 62, N.segA ? X.segA / N.segA : 1);
   const tk = 548 * (0.85 + 0.3 * X.skill), tkB = tk / (1 + (548 / 412 - 1) * f);
-  const [b4, a4] = up(7.4, 5.1, N.conv ? X.conv / N.conv : 1);
+  const [b4, a4] = up(18.6, 11.2, N.conv ? X.conv / N.conv : 1);
   const dy = 71 * (1.2 - 0.4 * X.skill), dyB = dy * (1 + (96 / 71 - 1) * f);
-  const [b6, a6] = up(142, 118, N.covPer ? X.covPer / N.covPer : 1);
+  const [b6, a6] = up(15.3, 8.1, (0.85 + 0.3 * X.skill) / (0.85 + 0.3 * (N.skill || X.skill)));
   return [
     ['Signals acted on', null, Math.min(95, r1(a1)), '%', ROI_BEHAVIOR[0][4]],
     ['Segment A coverage', Math.min(99, r1(b2)), Math.min(100, r1(a2)), '%', ROI_BEHAVIOR[1][4]],
     ['Avg ticket size, signal sales', `$${r1(tkB)}K`, `$${r1(tk)}K`, '', ROI_BEHAVIOR[2][4]],
     ['Meeting-to-sale conversion', r10(b4), r10(a4), '%', ROI_BEHAVIOR[3][4]],
     ['Days to first sale', r1(dyB), r1(dy), ' days', ROI_BEHAVIOR[4][4], true],
-    ['FA/Teams covered per wholesaler', r1(b6), r1(a6), '', ROI_BEHAVIOR[5][4]],
+    ['Prospect-to-producer conversion', r10(b6), r10(a6), '%', ROI_BEHAVIOR[5][4]],
   ];
 }
 function RoiBehavior({ r, view }) {
@@ -663,6 +688,13 @@ function RoiAssumptions({ s, onClose }) {
           {head('Cost')}
           {row('Field fee (annual)', 'fieldFee', '$K')}
           {row('Internal data / engineering resources', 'internal', '$K', 'Optional, separate line. Included in Intelligence cost.')}
+          {head('Field vs. status quo (optional)')}
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+            <input type="checkbox" checked={!!s.sqShow} onChange={e => roiSet({ sqShow: e.target.checked })} style={{ accentColor: 'rgb(14,159,110)' }} />
+            <span><span style={{ display: 'block', fontFamily: 'Inter', fontSize: 12.5, color: ROI_C.ink }}>Show the status quo comparison</span><span style={{ display: 'block', fontFamily: 'Inter', fontSize: 10.5, color: ROI_C.mut, marginTop: 2, lineHeight: 1.4 }}>Total sales against your 3-year trend. A separate check from the measured ROI; off by default.</span></span>
+          </label>
+          {row('Market / trend growth', 'mkt', '%', 'Annual growth you would expect without Field, from your 3-year trend.')}
+          {row('Growth goal', 'goal', '%', 'Used for the share of the goal gap Field closed.')}
           {head('Data packs (annual)')}
           {packs.map(p => (
             <label key={p.id} style={{ display: 'grid', gridTemplateColumns: '1fr 110px', gap: 10, alignItems: 'center' }}>
@@ -786,17 +818,20 @@ function RoiPage({ level = 3 }) {
         <RoiComponents r={r} s={s} />
       </Tile>
 
-      <Tile title="Sales team impact" subtitle="Engaged vs. not engaged FA/Teams · rolling 12 months, refreshed monthly" pad={0}>
-        <RoiActivities r={r} />
-      </Tile>
-
-      <Tile title="Field vs. status quo" subtitle={`Standalone check: total sales vs. your 3-year trend, separate from the measured ROI · ${ROI_PERIODS[s.period].toLowerCase()}`} pad={0}>
-        <RoiStatusQuo r={r} s={s} />
+      <Tile title="Sales team impact" subtitle="Engaged vs. not engaged FA/Teams, and Field-guided vs. self-directed activity · rolling 12 months, refreshed monthly" pad={0}>
+        <RoiActivities r={r} view={view} />
       </Tile>
 
       <Tile title="Value layers" subtitle={`ROI counts layers 1 and 2; layer 3 is listed, not valued · ${ROI_PERIODS[s.period].toLowerCase()}`} pad={0}>
         <RoiValueLayers r={r} s={s} />
       </Tile>
+
+      {/* Optional, separate from the measured ROI: shown only when switched on in Assumptions. */}
+      {s.sqShow && (
+        <Tile title="Field vs. status quo" subtitle={`Optional check, separate from the measured ROI: total sales vs. your 3-year trend · ${ROI_PERIODS[s.period].toLowerCase()} · turn off in Assumptions`} pad={0}>
+          <RoiStatusQuo r={r} s={s} />
+        </Tile>
+      )}
 
       <div style={{ border: `1px solid ${ROI_C.line}`, borderRadius: 12, background: 'rgba(255,255,255,0.015)' }}>
         <button onClick={() => setMath(m => !m)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 18px', background: 'transparent', border: 'none', cursor: 'pointer', color: ROI_C.ink, fontFamily: 'Inter', fontSize: 12.5, fontWeight: 600 }}>
@@ -850,7 +885,6 @@ function RoiBanner({ level = 3, scope = 'lead', onOpen, person = 'Morgan Vance',
           {cell('Sales lift', `${roiM(r.sig + r.camp)} · ${(r.liftPct * 100).toFixed(1)}%`, ROI_C.acc)}
           {!terr && cell('Revenue value', roiM(r.totValue))}
           {terr && cell('Revenue lift', roiM((r.sig + r.camp) * r.fee))}
-          {cell('Incremental AUM', roiM(r.incAum[r.live - 1]))}
           {!terr && cell('ROI', roiX(r.roiTotal), r.roiTotal >= 1 ? ROI_C.acc : ROI_C.amb)}
           {terr && cell('Signals left unworked', roiM(r.sig * 0.42), ROI_C.amb)}
         </>
@@ -897,7 +931,7 @@ function RoiBriefStrip({ view, audience, region = 'National', person = '', pick 
         <span style={{ flex: 1 }} />{goBtn}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12 }}>
-        {[['Incremental flows', roiM(mFlows), `${roiM(r.flows)} trailing 12 months`], ['Revenue value', roiM(mVal), `${roiM(r.value)} trailing 12 months`], ['Sales lift', `+${(r.liftPct * 100).toFixed(1)}%`, `Over run rate · ${roiM(r.incAum[r.live - 1])} incremental AUM`], (lead ? ['ROI', roiX(r.roiTotal), 'On Intelligence cost · trailing 12 months'] : ['Revenue lift', roiM((r.sig + r.camp) * r.fee), 'Annual fees on your sales lift · trailing 12 months'])].map(([l, v, sub]) => (
+        {[['Incremental flows', roiM(mFlows), `${roiM(r.flows)} trailing 12 months`], ['Revenue value', roiM(mVal), `${roiM(r.value)} trailing 12 months`], ['Sales lift', `+${(r.liftPct * 100).toFixed(1)}%`, 'Over run rate'], (lead ? ['ROI', roiX(r.roiTotal), 'On Intelligence cost · trailing 12 months'] : ['Revenue lift', roiM((r.sig + r.camp) * r.fee), 'Annual fees on your sales lift · trailing 12 months'])].map(([l, v, sub]) => (
           <div key={l}><div style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', color: ROI_C.dim }}>{l}</div><div style={{ fontFamily: "'Inter Display', Inter", fontSize: 19, fontWeight: 600, color: ROI_C.ink }}>{v}</div><div style={{ fontSize: 11, color: ROI_C.mut }}>{sub}</div></div>
         ))}
       </div>
@@ -906,4 +940,36 @@ function RoiBriefStrip({ view, audience, region = 'National', person = '', pick 
   );
 }
 
-Object.assign(window, { RoiPage, RoiBanner, RoiBriefStrip, roiCalc, roiGet, roiGo, useRoi, roiFor, roiScopeOpt });
+/* ---- inline ROI: the Leadership and Territory Analytics tiles ----
+   Lift is always measured against each FA/Team's prior-12-month run rate; the
+   dashboard period only sets the window the lift is counted over. */
+const ROI_PK = { 'Rolling 12': 'R12', R12: 'R12', YTD: 'YTD', QTD: 'QTD', MTD: 'M' };
+function roiScopeMulti(regions, persons) {
+  const S = roiShares();
+  if (!S.n) return {};
+  const P = persons || [], R = regions || [];
+  let names = P.filter(n => S.ppl.some(p => p.name === n));
+  if (!names.length) {
+    // Internals and specialists carry no lift of their own: use the regions they cover.
+    const regs = P.length ? [...new Set((window.ML_PEOPLE || []).filter(p => P.includes(p.name)).flatMap(p => p.regions || []))] : R;
+    if (!regs.length) return {};
+    names = S.ppl.filter(p => p.regions.some(x => regs.includes(x)) && (!R.length || p.regions.some(x => R.includes(x)))).map(p => p.name);
+  }
+  if (!names.length) return {};
+  const sum = (o) => names.reduce((a, n) => a + (o[n] || 0), 0);
+  return { liftK: sum(S.lift), salesK: sum(S.sales), costK: names.length / S.n, ceK: sum(S.mem), n: names.length };
+}
+function roiQuick(level, o = {}) {
+  const s = roiGet();
+  const period = ROI_PK[o.period] || 'R12';
+  const scope = o.person ? roiScopeOpt({ region: 'National', person: o.person }) : roiScopeMulti(o.regions, o.persons);
+  const r = roiCalc(s, level, { period, ...scope });
+  const P = o.persons || [], R = o.regions || [];
+  const view = o.person ? { region: 'National', person: o.person }
+    : P.length === 1 && roiShares().ppl.some(p => p.name === P[0]) ? { region: 'National', person: P[0] }
+    : R.length === 1 ? { region: R[0], person: '' } : { region: 'National', person: '' };
+  const open = () => { roiSet({ view, period: period === 'QTD' || period === 'M' ? 'Q' : period }); roiGo(); };
+  return { r, period, lift: r.sig + r.camp, liftPct: r.liftPct, view, open };
+}
+
+Object.assign(window, { roiQuick, roiScopeMulti, roiM, roiX, RoiPage, RoiBanner, RoiBriefStrip, roiCalc, roiGet, roiGo, useRoi, roiFor, roiScopeOpt });

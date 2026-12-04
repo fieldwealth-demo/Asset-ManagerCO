@@ -76,15 +76,15 @@ const MK_CAT_PRODUCTS = (cat) => LV_CATALOG.filter(c => c.cat === cat).map(c => 
 /* Signal families mirror the sales families (names, colours, icons) so a
    marketing audience reads the same as the Territory Analytics grid. Focus
    product is handled by product focus; Coverage doesn't apply to campaigns. */
-const MK_FAM_COLORS = { Advantage: 'rgb(52,211,153)', Growth: 'rgb(251,191,36)', Recovery: 'rgb(244,114,182)' };
+const MK_FAM_COLORS = { Advantage: 'rgb(52,211,153)', Growth: 'rgb(251,191,36)', Recovery: 'rgb(240,82,82)' };
 const MK_SIGNALS = [
   { key: 'none', label: 'No signal', icon: 'users', color: 'rgb(148,163,184)', types: [], desc: 'Audience comes from the filters alone.' },
   { key: 'adv', label: 'Advantage', icon: 'chart-line', color: MK_FAM_COLORS.Advantage, types: ['Performance Advantage', 'Fee Advantage'], desc: 'Performance or fee advantage over the competing hold.' },
-  { key: 'growth', label: 'Growth', icon: 'arrow-up-right-dots', color: MK_FAM_COLORS.Growth, types: ['Cross-sell', 'Upsell'], desc: 'Owns you already; market basket model ranks the next product or a bigger ticket.' },
+  { key: 'growth', label: 'Growth', icon: 'arrow-up-right-dots', color: MK_FAM_COLORS.Growth, types: ['Cross-sell', 'Upsell', 'Rising Practice'], desc: 'Owns you already and the model ranks the next product or a bigger ticket, or a fast-growing practice where your share is low.' },
   { key: 'recovery', label: 'Recovery', icon: 'shield-halved', color: MK_FAM_COLORS.Recovery, types: ['Retention Risk', 'Fallen Angel'], desc: 'Assets at risk, or former producers who went quiet.' },
   { key: 'any', label: 'Any signal', icon: 'bolt', color: 'rgb(226,232,240)', types: LV_SIG_TYPES, desc: 'Any open FA/Team signal at or above the confidence floor.' },
 ];
-const MK_TYPE_SHORT = { 'Performance Advantage': 'Performance', 'Fee Advantage': 'Fee', 'Cross-sell': 'Cross-sell', 'Upsell': 'Upsell', 'Retention Risk': 'Retention risk', 'Fallen Angel': 'Fallen angel' };
+const MK_TYPE_SHORT = { 'Performance Advantage': 'Performance', 'Fee Advantage': 'Fee', 'Cross-sell': 'Cross-sell', 'Upsell': 'Upsell', 'Retention Risk': 'Retention risk', 'Fallen Angel': 'Fallen angel', 'Rising Practice': 'Rising practice' };
 const MK_SIG = MK_SIGNALS.reduce((a, s) => (a[s.key] = s, a), {});
 
 /* Templates are presets: a signal family, a product focus and audience filters.
@@ -93,6 +93,7 @@ const MK_TEMPLATES = [
   { key: 'blank', kind: 'gen', label: 'Blank campaign', icon: 'plus', desc: 'Start from the full national universe and build with filters. Add a signal or product below if needed.', sig: 'none', product: 'any', preset: {} },
   { key: 'comp', kind: 'sig', label: 'Competitive advantage', icon: 'trophy', desc: 'Lead with the performance or fee case where you beat the competing hold.', sig: 'adv', types: ['Performance Advantage', 'Fee Advantage'], product: 'any', preset: { touch: 90 } },
   { key: 'xsell', kind: 'sig', label: 'Cross-sell', icon: 'shuffle', desc: 'Owners of one product with a modelled next product they don’t own yet.', sig: 'growth', types: ['Cross-sell'], product: 'any', preset: { status: ['Producer'], exclFocusOwners: true } },
+  { key: 'rising', kind: 'sig', label: 'Rising practice', icon: 'seedling', desc: 'Fastest-growing practices (top 10% organic growth) where your share is below the median. Lead with their best product fit.', sig: 'growth', types: ['Rising Practice'], product: 'any', preset: {} },
   { key: 'ret', kind: 'sig', label: 'Retention defense', icon: 'shield-halved', desc: 'Reinforce the case before assets move.', sig: 'recovery', types: ['Retention Risk'], product: 'any', preset: { status: ['Producer', 'Dabbler'] } },
   { key: 'fallen', kind: 'sig', label: 'Fallen angel win-back', icon: 'arrow-trend-down', desc: 'Re-engage former producers who went quiet.', sig: 'recovery', types: ['Fallen Angel'], product: 'any', preset: {} },
   { key: 'webfu', kind: 'sig', label: 'Webinar follow-up', icon: 'video', desc: 'Attended a webinar and carries an open signal. Generic or product-specific.', sig: 'any', product: 'any', preset: { engagement: ['webinar'] } },
@@ -108,6 +109,7 @@ const MK_JOURNEYS = [
   { name: 'Private Credit Education Series', fits: ['blank', 'comp', 'webfu', 'prospect'], products: ['pc'] },
   { name: 'Core Plus Bond · Income Drip', fits: ['comp', 'blank'], products: ['cplus'] },
   { name: 'Cross-sell · Next Best Product', fits: ['xsell'], products: ['any', 'core', 'growth', 'muni', 'pc', 'cplus'] },
+  { name: 'Rising Practice · Built to Scale', fits: ['rising'], products: ['any', 'core', 'growth', 'muni', 'pc', 'cplus'] },
   { name: 'Retention · Stay the Course', fits: ['ret'], products: ['any', 'core', 'growth', 'muni', 'pc', 'cplus'] },
   { name: 'Fallen Angel Win-back', fits: ['fallen'], products: ['any', 'core', 'growth', 'muni', 'pc', 'cplus'] },
   { name: 'Webinar Follow-up · Replay + Deck', fits: ['webfu'], products: ['any', 'core', 'growth', 'muni', 'pc', 'cplus'] },

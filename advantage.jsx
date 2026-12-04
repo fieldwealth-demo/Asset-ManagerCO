@@ -548,11 +548,11 @@ function WideAdvTable({ sel, onRowClick, onViewClient }) {
             const on = sel.rows.includes(r.name + '|' + r.cat);
             const catColor = CAT_COLOR[r.cat] || 'rgb(139,92,246)';
             const veh = VEHICLE_COLOR[r.vehicle] || VEHICLE_COLOR['MF'];
-            const wtdColor = r.wtdDir === '↑' ? 'rgb(52,211,153)' : 'rgb(249,115,22)';
+            const wtdColor = r.wtdDir === '↑' ? 'rgb(52,211,153)' : 'rgb(240,82,82)';
             const perfVarNum = parseFloat(r.perfVar);
-            const perfVarColor = perfVarNum > 0 ? 'rgb(52,211,153)' : perfVarNum < 0 ? 'rgb(249,115,22)' : 'rgb(163,163,163)';
+            const perfVarColor = perfVarNum > 0 ? 'rgb(52,211,153)' : perfVarNum < 0 ? 'rgb(240,82,82)' : 'rgb(163,163,163)';
             const feeVarNum = parseFloat(r.feeVar);
-            const feeVarColor = feeVarNum > 0 ? 'rgb(249,115,22)' : feeVarNum < 0 ? 'rgb(52,211,153)' : 'rgb(163,163,163)';
+            const feeVarColor = feeVarNum > 0 ? 'rgb(240,82,82)' : feeVarNum < 0 ? 'rgb(52,211,153)' : 'rgb(163,163,163)';
             const rankColor = r.rank <= 3 ? 'rgb(234,179,8)' : 'rgb(156,163,175)';
             const rankBg = r.rank <= 3 ? 'rgba(245,200,90,0.15)' : 'rgba(75,85,99,0.2)';
             return (
@@ -600,8 +600,8 @@ function WideAdvTable({ sel, onRowClick, onViewClient }) {
               <td style={wTdN}><span style={{ color:'rgb(249,250,251)' }}>{r.fee}</span></td>
               <td style={wTdN}><span style={{ color: feeVarColor }}>{r.feeVar}</span></td>
               <td style={wTdN}>{r.infl}</td>
-              <td style={wTdN}><span style={{ color:'rgb(249,115,22)' }}>{r.outfl}</span></td>
-              <td style={wTdN}><span style={{ color: r.net.startsWith('(') ? 'rgb(249,115,22)' : 'rgb(52,211,153)' }}>{r.net}</span></td>
+              <td style={wTdN}><span style={{ color:'rgb(240,82,82)' }}>{r.outfl}</span></td>
+              <td style={wTdN}><span style={{ color: r.net.startsWith('(') ? 'rgb(240,82,82)' : 'rgb(52,211,153)' }}>{r.net}</span></td>
               <td style={wTdN}>{r.mgrs}</td>
               <td style={wTdN}><span style={{ padding:'2px 8px', borderRadius:9999, background: rankBg, color: rankColor, fontSize:10, fontWeight:600 }}>{r.rank}</span></td>
             </tr>

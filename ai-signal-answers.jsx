@@ -114,7 +114,7 @@ const aisFmt = (v) => (window.distFmtM ? distFmtM(v) : `$${v}M`);
 function aisSigItem(p, s, pill) {
   const a = window.lvActivity ? lvActivity(p) : { days: null };
   return {
-    sig: s, title: p.name, sub: `${p.firm} · ${p.city} · Segment ${p.segment}`,
+    sig: s, title: p.name, sub: window.aisSub ? aisSub(p) : `${p.firm} · ${p.city} · Segment ${p.segment}`,
     pill: pill || [`${s.confidence} conf.`, s.confidence >= 72 ? 'g' : 'a'], body: s.desc,
     tags: [`Signal opp. ${aisFmt(s.oppMax)}`, ...(s.product ? [s.product] : []), a.days == null ? 'No external meeting on record' : `External: ${a.days} days`],
   };
@@ -159,11 +159,14 @@ function aisTopNba() {
 
 function aiSignalAnswer(prompt) {
   const k = (prompt || '').trim().toLowerCase().replace(/[?.!]+$/, '').replace(/\u2019/g, "'");
+  if (/\bremind/.test(k) && window.feReminderAnswer) return feReminderAnswer(k);
   if (k === 'where are my retention risk signals, and how much aum is exposed') return aisRetention();
   if (k === 'which segment a prospects are most likely to buy core plus') return aisSegACorePlus();
   if (k === 'which next best actions are most likely to convert this month') return aisTopNba();
   const st = AIS_STATIC[k];
-  if (!st || !st.items) return st || null;
+  // Every other prompt is answered live from the territory book (ai-live-answers.jsx).
+  if (!st) return window.aisRoute ? (aisRoute(k) || aisHelp((prompt || '').trim())) : null;
+  if (!st.items) return st;
   // Lead each static row with its signal too, when the body names one.
   return { ...st, items: st.items.map(it => {
     if (it.sig) return it;
@@ -217,12 +220,13 @@ function AISignalAnswer({ prompt, answer, onNav }) {
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: m.color, fontFamily: 'Inter', fontSize: 13, fontWeight: 700 }}><i className={`fa-solid fa-${m.icon}`} style={{ fontSize: 11 }} />{window.lvNbaLabel ? lvNbaLabel(it.sig) : it.sig.type}</span>
                         <span style={{ fontFamily: 'Inter', fontSize: 10.5, color: 'rgb(140,148,160)' }}>{it.sig.type}</span>
                       </div>); })()}
+                    {it.noLink ? <div style={{ fontFamily: 'Inter', fontSize: 13, fontWeight: 600, color: 'rgb(249,250,251)' }}>{it.title}</div> : (
                     <button onClick={() => window.postMessage({ ampGo: 'team:' + it.title }, '*')} title="Open FA/Team profile" className="ais-fa" style={{ border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', textAlign: 'left', fontFamily: 'Inter', fontSize: it.sig ? 12.5 : 13, fontWeight: 600, color: it.sig ? 'rgb(229,231,235)' : 'rgb(249,250,251)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                       {it.title}<i className="fa-solid fa-arrow-up-right-from-square" style={{ fontSize: 9, color: 'rgb(52,211,153)' }} />
-                    </button>
+                    </button>)}
                     <div style={{ fontFamily: 'Inter', fontSize: 11, color: 'rgb(163,163,163)', marginTop: 1 }}>{it.sub}</div>
                   </div>
-                  <AISPill text={it.pill[0]} tone={it.pill[1]} />
+                  {it.pill && <AISPill text={it.pill[0]} tone={it.pill[1]} />}
                 </div>
                 <div className="ais-body" style={{ fontFamily: 'Inter', fontSize: 12.5, lineHeight: 1.55, color: 'rgb(209,213,219)' }} dangerouslySetInnerHTML={{ __html: it.body }} />
                 {it.tags && (

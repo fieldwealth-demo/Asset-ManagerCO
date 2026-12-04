@@ -12,8 +12,8 @@ const LV_FILTER_DEFAULT = {
   segments: [], prodCats: [], prodBands: [], productBands: [], compAdv: [],
   vehicles: [], discretion: [], engagement: [], roles: [], types: [],
   cities: [], states: [], msas: [], zips: [], firms: [], offices: [], names: [], channels: [], sigTypes: [],
-  products: [], prodCategories: [],
-  focusOnly: false, staleOnly: false,
+  products: [], prodCategories: [], reminders: [],
+  focusOnly: false, staleOnly: false, growthOnly: false,
   minConf: 50,
 };
 
@@ -48,10 +48,17 @@ function lvMatches(row, f) {
   if (!has('types', row.type)) return false;
   if (f.engagement.length && !f.engagement.some(e => row.engagement.includes(e))) return false;
   if (f.sigTypes.length && !row.signals.some(s => f.sigTypes.includes(s.type))) return false;
+  // Email reminders (pre-meeting, post-meeting, meeting request follow-up), per
+  // the salesperson's reminder settings in the FA/Team email drafts.
+  if (f.reminders && f.reminders.length) {
+    const r = window.feReminder ? feReminder(row) : null;
+    if (!r || !f.reminders.includes(r.label)) return false;
+  }
   if (f.focusOnly) {
     const scope = f.roles.length ? f.roles : LV_ROLES.map(r => r.key);
     if (!row.focusRoles.some(r => scope.includes(r))) return false;
   }
+  if (f.growthOnly && !row.pgTop) return false;
   if (f.staleOnly) {
     const a = lvActivity(row, f.roles);
     if (a.days != null && a.days <= 90) return false;
@@ -177,9 +184,11 @@ function lvSelectionChips(f, setF) {
   arr('products', 'box');
   arr('prodCategories', 'layer-group');
   arr('sigTypes', 'satellite-dish');
+  arr('reminders', 'bell');
   if ((f.minConf || 50) > 50) out.push({ key: 'minconf', label: `Confidence ≥ ${f.minConf}`, icon: 'gauge-high', onRemove: () => setF(s => ({ ...s, minConf: 50 })) });
   if (f.focusOnly) out.push({ key: 'focus', label: 'Focus only', icon: 'star', onRemove: () => setF(s => ({ ...s, focusOnly: false })) });
   if (f.staleOnly) out.push({ key: 'stale', label: 'No touch 90d+', icon: 'clock', onRemove: () => setF(s => ({ ...s, staleOnly: false })) });
+  if (f.growthOnly) out.push({ key: 'growth', label: 'Fastest growing 10%', icon: 'seedling', onRemove: () => setF(s => ({ ...s, growthOnly: false })) });
   return out;
 }
 
@@ -231,7 +240,11 @@ function LvDrawerSections({ local, toggle, setMany, level }) {
           onClick={() => setMany('focusOnly', !local.focusOnly)} />
         <LvToggle label="No touch 90d+" icon="clock" on={local.staleOnly}
           onClick={() => setMany('staleOnly', !local.staleOnly)} />
+        <LvToggle label="Fastest growing 10%" icon="seedling" on={!!local.growthOnly}
+          onClick={() => setMany('growthOnly', !local.growthOnly)} />
       </div>
+      <FilterSection label="Email reminders" options={window.FE_REM_LABELS || ['Pre-meeting email due', 'Post-meeting email due', 'Meeting request follow-up']}
+        selected={local.reminders || []} onToggle={v => toggle('reminders', v)} />
 
       {level >= 3 && (
         <>
@@ -328,7 +341,7 @@ function LvTriKpi({ title, items, note, cols }) {
   return (
     <div style={{
       background: 'rgba(255,255,255,0.035)', border: `1px solid ${LVU_LINE}`, borderRadius: 12,
-      padding: '14px 18px 16px', display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0,
+      padding: '10px 16px 12px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0,
     }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
         <div style={{ fontFamily: 'Inter', fontSize: 11, fontWeight: 600, color: LVU_INK }}>{title}</div>
@@ -336,13 +349,13 @@ function LvTriKpi({ title, items, note, cols }) {
       </div>
       <div style={{
         display: 'grid', alignContent: 'start',
-        gridTemplateColumns: cols ? `repeat(${cols}, minmax(0,1fr))` : 'repeat(auto-fit, minmax(78px,1fr))', gap: '14px 14px',
+        gridTemplateColumns: cols ? `repeat(${cols}, minmax(0,1fr))` : 'repeat(auto-fit, minmax(78px,1fr))', gap: '8px 14px',
       }}>
         {items.map(it => (
           <div key={it.label} style={{ minWidth: 0 }}>
             <div style={{ fontFamily: 'Inter', fontSize: 9.5, color: LVU_DIM, textTransform: 'uppercase', letterSpacing: 0.6, lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.label}</div>
             <div style={{
-              fontFamily: 'Inter Display, Inter', fontSize: 22, fontWeight: 500, letterSpacing: '-0.01em',
+              fontFamily: 'Inter Display, Inter', fontSize: 20, fontWeight: 500, letterSpacing: '-0.01em', lineHeight: 1.25,
               color: it.strong ? 'rgb(52,211,153)' : LVU_INK, fontVariantNumeric: 'tabular-nums',
             }}>{it.value}</div>
             {it.sub && <div style={{ fontFamily: 'Inter', fontSize: 10.5, color: LVU_MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.sub}</div>}

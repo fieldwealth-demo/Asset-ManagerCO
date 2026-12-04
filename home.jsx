@@ -129,11 +129,12 @@ function HomePage({ onNav, onAIAction, subs, onSubscribe, onReadEmail, level }) 
               </button>
               <div style={{ display:'flex', gap:6, flex:1, flexWrap:'wrap' }}>
                 {[
-                  'Filter to Northeast region',
-                  'Show similar opps in Mid-Cap Growth',
-                  'Compare Doe vs Smith Group',
+                  'Segment A only',
+                  'No meeting in 90 days',
+                  'Same view for Muni National',
+                  'Next best actions most likely to convert',
                 ].map((p,i) => (
-                  <button key={i} onClick={() => setChatMsg(p)} style={{
+                  <button key={i} onClick={() => setChatMsg(/^(Segment A only|No meeting in 90 days)$/.test(p) ? `${aiPrompt} — ${p}` : p)} title={/^(Segment A only|No meeting in 90 days)$/.test(p) ? 'Narrow this answer' : undefined} style={{
                     height:24, padding:'0 10px', borderRadius:9999,
                     background:'rgba(255,255,255,0.025)', border:'1px solid rgba(75,85,99,0.4)',
                     color:'rgb(163,163,163)', fontFamily:'Inter', fontSize:11, cursor:'pointer',
@@ -245,6 +246,7 @@ const HOME_POPULAR = [
   ['users', "Who are my top producers I haven't met this quarter?"],
   ['chart-pie', 'Where am I losing share in Intermediate Core-Plus?'],
   ['building', 'Which firms drove our YTD sales growth?'],
+  ['bell', 'Give me all my post-meeting email reminders'],
 ];
 
 function HomeSuggestions({ onPick, level = 3 }) {
@@ -255,7 +257,7 @@ function HomeSuggestions({ onPick, level = 3 }) {
         <i className={`fa-solid fa-${icon}`} style={{ fontSize: 10, color: accent }} />{title}
         {note && <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400, color: 'rgb(107,114,128)' }}>· {note}</span>}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px,1fr))', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px,1fr))', gap: 8 }}>
         {items.map(([ic, t]) => (
           <button key={t} onClick={() => onPick(t)} className="home-sugg" style={{
             display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10, textAlign: 'left',

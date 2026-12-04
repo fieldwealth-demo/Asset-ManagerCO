@@ -398,6 +398,7 @@ const LV_ROWS = LV_BOOK.map(([name, type, firm, channel, city, rawAum, q], i) =>
   };
   row.holdings = lvHoldings(row, lvRng(7717 + i * 401));
   lvTieHoldings(row);
+  lvCoverHoldings(row);
   row.signals = lvGenSignals(row, lvRng(4211 + i * 613))
     .sort((a, b) => b.confidence - a.confidence);
   row.signalOpp = row.signals.reduce((a, s) => a + s.oppMax, 0);
@@ -514,6 +515,28 @@ function lvHoldings(p, r) {
       net: inflow.map((v, y) => Math.round((v - redemption[y]) * 100) / 100),
     };
   });
+}
+
+/* Market opportunity always covers every category the FA/Team already holds
+   with you, so no category (or focus filter) shows your business against a $0
+   opportunity. Each held category gets a weight floor sized so your AUM there
+   stays well inside the opportunity; the mix is then renormalised. */
+function lvCoverHoldings(row) {
+  const hs = row.holdings || [];
+  if (!hs.length) return;
+  const held = {};
+  hs.forEach(h => { held[h.cat] = (held[h.cat] || 0) + (h.aumM || 0); });
+  const mix = (row.catMix || []).map(c => ({ cat: c.cat, w: c.w }));
+  const heldTot = Object.values(held).reduce((a, v) => a + v, 0) || 1;
+  const shIn = row.oppIn ? row.yoursIn / row.oppIn : 0;
+  Object.keys(held).forEach(cat => {
+    // Keep your share inside each held category under ~20% (AUM and inflows).
+    const need = Math.min(0.6, Math.max(0.15, row.oppAum ? (held[cat] / row.oppAum) * 5 : 0.2, (held[cat] / heldTot) * shIn * 5));
+    const m = mix.find(c => c.cat === cat);
+    if (m) m.w = Math.max(m.w, need); else mix.push({ cat, w: need });
+  });
+  const tot = mix.reduce((a, c) => a + c.w, 0);
+  row.catMix = mix.map(c => ({ cat: c.cat, w: c.w / tot }));
 }
 
 /* Make product-level flows tie to the FA/Team totals: the latest year's

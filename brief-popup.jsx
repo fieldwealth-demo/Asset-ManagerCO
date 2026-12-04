@@ -20,10 +20,28 @@ function bpLeadCats(arg) {
   return all.filter(c => c.toLowerCase().replace(/-/g, ' ').includes(want));
 }
 
+/* Context a brief sends with its links: 'lead' for leadership briefs, plus the
+   firm (Strategic Account Brief) or region (regional Leadership Brief). */
+function bpCtx(ctx) {
+  const o = {};
+  String(ctx || '').split(';').forEach(p => { const i = p.indexOf(':'); if (i > 0) o[p.slice(0, i)] = p.slice(i + 1); else if (p) o[p] = true; });
+  return o;
+}
+
 /* What each link opens: the view, its title and the preset. */
-function bpResolve(go, level) {
+function bpResolve(go, level, ctx) {
   const { kind, arg } = bpParse(go);
   const D = { ...LV_FILTER_DEFAULT };
+  const cx = bpCtx(ctx);
+  const scopeXf = (xf) => { if (cx.firm && !xf.firm.length) xf.firm = [cx.firm]; if (cx.region && !xf.region.length) xf.region = [cx.region]; return xf; };
+  const scopeT = cx.firm ? ` · ${cx.firm}` : cx.region ? ` · ${cx.region}` : '';
+  // Leadership and Strategic Account briefs: signals open Sales Leadership for
+  // the whole team, narrowed to the signal type and to the brief's firm/region.
+  if (cx.lead && (kind === 'signal' || kind === 'signals')) {
+    const xf = scopeXf(mlEmptyXf());
+    if (arg === 'Focus') xf.sigFam = ['Focus product']; else if (arg && LV_SIG_TYPES.includes(arg)) xf.sigType = [arg];
+    return { view: 'lead', sig: true, title: `${arg ? (arg === 'Focus' ? 'Focus product' : arg) + ' signals' : 'Open signals'}${scopeT}`, xf, role: 'ext' };
+  }
   if (kind === 'signal' || kind === 'signals') {
     const types = !arg ? [] : arg === 'Focus' ? LV_SIG_TYPES.filter(t => t.startsWith('Focus: ')) : [arg];
     return { view: level >= 3 ? 'l3' : 'l2', title: arg ? `${arg === 'Focus' ? 'Focus product' : arg} signals` : 'All open signals', filters: { ...D, sigTypes: types } };
@@ -57,13 +75,15 @@ function bpResolve(go, level) {
     if (dim === 'person' && val) { role = bpPersonRole(val); xf.person = [val]; title = val; }
     if (dim === 'cat') { if (val && val !== 'all') { xf.cat = bpLeadCats(val); title = val; } else title = 'Focus categories'; }
     if (dim === 'activity') title = 'Team activity';
+    if (!['region', 'firm', 'person', 'cat', 'activity'].includes(dim) && ML_DIMS[dim] && val) { xf[dim] = [val]; title = val; }
+    if (cx.lead) { scopeXf(xf); if (title !== cx.firm && title !== cx.region) title += scopeT; }
     return { view: 'lead', title, xf, role };
   }
   return { view: 'l2', title: 'Territory Analytics', filters: D };
 }
 
-function BriefLinkPopup({ go, label, level, measure, onClose, onViewClient, focusKey }) {
-  const cfg = React.useMemo(() => bpResolve(go, level), [go, level]);
+function BriefLinkPopup({ go, label, level, measure, onClose, onViewClient, focusKey, ctx }) {
+  const cfg = React.useMemo(() => bpResolve(go, level, ctx), [go, level, ctx]);
   const [filters, setFilters] = React.useState(cfg.filters || LV_FILTER_DEFAULT);
   const [xf, setXf] = React.useState(mlEmptyXf);
   const [role, setRole] = React.useState(cfg.role || 'ext');
@@ -101,7 +121,7 @@ function BriefLinkPopup({ go, label, level, measure, onClose, onViewClient, focu
         <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
           {cfg.view === 'l3' && <Level3Page filters={f} setFilters={setF} period={period} measure={measure} onSelectionsChange={() => {}} onViewClient={onViewClient} />}
           {cfg.view === 'l2' && <Level2Page filters={f} setFilters={setF} period={period} measure={measure} onSelectionsChange={() => {}} onViewClient={onViewClient} />}
-          {cfg.view === 'lead' && <LeadershipPage focus={focusKey} level={Math.max(2, level)} measure={measure} period={period} role={role} xf={xf} setXf={setXf} onSelectionsChange={() => {}} />}
+          {cfg.view === 'lead' && <LeadershipPage focus={focusKey} level={cfg.sig ? Math.max(3, level) : Math.max(2, level)} measure={measure} period={period} role={role} xf={xf} setXf={setXf} onSelectionsChange={() => {}} />}
         </div>
       </div>
     </div>

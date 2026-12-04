@@ -10,7 +10,7 @@ const BRF_AUD = {
     picks: [['ext', 'External'], ['int', 'Internal'], ['spec', 'Specialist']],
   },
   lead: {
-    views: [['lbrief', 'Leadership Brief', 'sun'], ['lmonthly', 'Monthly Review & Plan', 'chart-line'], ['sabrief', 'Strategic Account Brief', 'building-columns']],
+    views: [['lbrief', 'Leadership Brief', 'sun'], ['lmonthly', 'Monthly Review', 'chart-line'], ['sabrief', 'Strategic Account Brief', 'building-columns']],
     pickKey: 'scope', pickLs: 'amp_lbriefs_scope2',
     picks: [['national', 'National']],
   },
@@ -23,10 +23,10 @@ function BrfSeg({ options, value, onChange, icons }) {
         const on = value === k;
         return (
           <button key={k} onClick={() => onChange(k)} style={{
-            height: icons ? 32 : 28, padding: '0 13px', borderRadius: icons ? 7 : 9999, border: 'none', cursor: 'pointer',
+            height: icons ? 28 : 26, padding: '0 8px', borderRadius: icons ? 7 : 9999, border: 'none', cursor: 'pointer',
             background: on ? 'rgba(16,185,129,0.18)' : 'transparent', color: on ? 'rgb(52,211,153)' : 'rgb(209,213,219)',
-            fontFamily: 'Inter', fontSize: 12.5, fontWeight: on ? 600 : 500, display: 'inline-flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap',
-          }}>{ic && <i className={`fa-solid fa-${ic}`} style={{ fontSize: 11 }} />}{l}</button>
+            fontFamily: 'Inter', fontSize: 11.5, fontWeight: on ? 600 : 500, display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap',
+          }}>{ic && <i className={`fa-solid fa-${ic}`} style={{ fontSize: 10 }} />}{l}</button>
         );
       })}
     </div>
@@ -77,6 +77,9 @@ function BriefsPage({ subs, onEdit, audience = 'whole' }) {
     const dflt = audience === 'lead' ? 'lmonthly' : 'brief';
     try { const v = localStorage.getItem(vLs); localStorage.removeItem(vLs); return A.views.some(x => x[0] === v) ? v : dflt; } catch (e) { return dflt; }
   });
+  // Quarterly Business Review (qbr.jsx) sits beside the leadership views; it
+  // is its own page, so the iframe-brief state below is left untouched.
+  const [qbr, setQbr] = React.useState(false);
   const [pick, setPick] = React.useState(() => {
     try { const v = localStorage.getItem(A.pickLs); return A.picks.some(x => x[0] === v) ? v : A.picks[0][0]; } catch (e) { return A.picks[0][0]; }
   });
@@ -124,9 +127,10 @@ function BriefsPage({ subs, onEdit, audience = 'whole' }) {
       try { ro = new ResizeObserver(measure); ro.observe(ref.current.contentDocument.querySelector('.em') || ref.current.contentDocument.body); } catch (e) {}
     };
     const f = ref.current;
+    if (!f) return;
     f.addEventListener('load', onLoad);
     return () => { f.removeEventListener('load', onLoad); ro && ro.disconnect(); };
-  }, [src]);
+  }, [src, qbr]);
 
   const [drafted, setDrafted] = React.useState('');
   React.useEffect(() => setDrafted(''), [src]);
@@ -140,7 +144,8 @@ function BriefsPage({ subs, onEdit, audience = 'whole' }) {
   };
   const [dl, setDl] = React.useState(false);
   const [dlBusy, setDlBusy] = React.useState('');
-  const canDl = view === 'lmonthly' || view === 'monthly';
+  // Leadership views all carry Download · Email · Edit in the same place.
+  const canDl = lead || view === 'monthly';
   const dlTitle = `${SUB_TYPES[shown.type].label}${mailWho ? ' · ' + mailWho : ''}`;
   const dlFile = `${SUB_TYPES[shown.type].label} - September${mailWho ? ' - ' + mailWho : ''}`;
   const doDl = (kind) => {
@@ -161,15 +166,18 @@ function BriefsPage({ subs, onEdit, audience = 'whole' }) {
     : !sub.active ? { c: 'rgb(107,114,128)', t: 'Paused' }
     : { c: 'rgb(52,211,153)', t: `Emailed ${subSchedule(sub).replace(/^Every/, "every")} ET · next ${subNextSend(sub).split(' · ')[0]}` };
 
+  const tabOpts = lead && window.QbrPage ? [A.views[0], A.views[1], QBR_TAB, ...A.views.slice(2)] : A.views;
+  if (lead && qbr && window.QbrPage) return <QbrPage tabs={<BrfSeg icons options={tabOpts} value="lqbr" onChange={k => { if (k !== 'lqbr') { setQbr(false); setView(k); } }} />} />;
+
   return (
     <div style={{ padding: '20px 24px 48px', display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 928, margin: '0 auto', boxSizing: 'border-box', width: '100%' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'nowrap' }}>
-        <BrfSeg icons options={A.views} value={view} onChange={setView} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <BrfSeg icons options={tabOpts} value={view} onChange={k => (k === 'lqbr' ? setQbr(true) : setView(k))} />
         <div style={{ flex: 1 }} />
         {canDl && (
-          <span style={{ position: 'relative' }}>
+          <span style={{ position: 'relative', order: 3 }}>
             <button onClick={() => setDl(o => !o)} title="Save this review as a PDF or PowerPoint" style={{
-              height: 32, padding: '0 12px', borderRadius: 8, cursor: 'pointer', border: '1px solid rgba(75,85,99,0.7)', background: dl ? 'rgba(255,255,255,0.06)' : 'transparent',
+              height: 30, padding: '0 10px', borderRadius: 8, cursor: 'pointer', border: '1px solid rgba(75,85,99,0.7)', background: dl ? 'rgba(255,255,255,0.06)' : 'transparent',
               color: 'rgb(229,231,235)', fontFamily: 'Inter', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 7,
             }}><i className="fa-solid fa-download" style={{ fontSize: 11 }} />Download<i className="fa-solid fa-chevron-down" style={{ fontSize: 9 }} /></button>
             {dl && (
@@ -186,11 +194,11 @@ function BriefsPage({ subs, onEdit, audience = 'whole' }) {
           </span>
         )}
         <button onClick={emailDraft} title="Email this brief" style={{
-          height: 32, padding: '0 12px', borderRadius: 8, cursor: 'pointer', border: '1px solid rgba(75,85,99,0.7)', background: 'transparent',
+          order: 1, height: 30, padding: '0 10px', borderRadius: 8, cursor: 'pointer', border: '1px solid rgba(75,85,99,0.7)', background: 'transparent',
           color: 'rgb(229,231,235)', fontFamily: 'Inter', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 7,
         }}><i className="fa-solid fa-share" style={{ fontSize: 11 }} />{mailTo ? `Email to ${mailTo.split(' ')[0]}` : 'Email'}</button>
         <button onClick={() => onEdit(view)} style={{
-          height: 32, padding: '0 12px', borderRadius: 8, cursor: 'pointer',
+          order: 2, height: 30, padding: '0 10px', borderRadius: 8, cursor: 'pointer',
           border: `1px solid ${sub ? 'rgba(75,85,99,0.7)' : 'rgb(16,185,129)'}`, background: sub ? 'transparent' : 'rgb(16,185,129)',
           color: sub ? 'rgb(229,231,235)' : '#fff', fontFamily: 'Inter', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 7,
         }}><i className={`fa-solid fa-${sub ? 'sliders' : 'envelope'}`} style={{ fontSize: 11 }} />{sub ? 'Edit' : 'Subscribe'}</button>

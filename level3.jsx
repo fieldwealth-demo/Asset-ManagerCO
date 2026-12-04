@@ -16,7 +16,9 @@ const L3_GEO = [
 
 /* ---------- territory map, coloured by segment ---------- */
 
-function L3TerritoryMap({ rows, geo, selected, onPick }) {
+/* segments=false (Phases 1-2): the same map, one colour, no A/B/C split;
+   segment colouring turns on with the Phase 3 models. */
+function L3TerritoryMap({ rows, geo, selected, onPick, segments = true }) {
   const ref = React.useRef(null);
   const chartRef = React.useRef(null);
   const clickRef = React.useRef(onPick);
@@ -49,7 +51,7 @@ function L3TerritoryMap({ rows, geo, selected, onPick }) {
   }, []);
 
   const bubbles = React.useCallback((list, sel) => list.map(c => {
-    const m = LV_SEG_META[c.dom];
+    const m = segments ? LV_SEG_META[c.dom] : { fill: 'rgba(16,185,129,0.55)', dot: 'rgb(52,211,153)' };
     const on = !sel.length || sel.includes(c.name);
     return {
       name: c.name, lat: c.lat, lon: c.lon, z: c.opp,
@@ -57,7 +59,7 @@ function L3TerritoryMap({ rows, geo, selected, onPick }) {
       color: on ? m.fill : 'rgba(120,130,150,0.12)',
       marker: { lineColor: on ? m.dot : 'rgba(120,130,150,0.4)', lineWidth: 1.5 },
     };
-  }), []);
+  }), [segments]);
 
   React.useEffect(() => {
     if (!topology || !ref.current || typeof Highcharts === 'undefined' || !Highcharts.mapChart) return;
@@ -90,12 +92,12 @@ function L3TerritoryMap({ rows, geo, selected, onPick }) {
             const mix = LV_SEGMENTS.map(s => `<span style="color:${LV_SEG_META[s].dot};font-weight:700;">${s}</span> ${distFmtM(p.mix[s])}`).join(' &nbsp; ');
             return '<div style="min-width:190px;">' +
               '<div style="font-size:12px;font-weight:700;color:#fff;margin-bottom:2px;">' + p.name + '</div>' +
-              '<div style="font-size:10px;color:' + LV_SEG_META[p.dom].dot + ';font-weight:600;margin-bottom:6px;">Mostly segment ' + p.dom + '</div>' +
+              (segments ? '<div style="font-size:10px;color:' + LV_SEG_META[p.dom].dot + ';font-weight:600;margin-bottom:6px;">Mostly segment ' + p.dom + '</div>' : '<div style="margin-bottom:6px;"></div>') +
               '<div style="display:grid;grid-template-columns:auto auto;gap:2px 14px;font-size:11px;">' +
                 '<span style="color:rgb(107,114,128);">Signal opp.</span><span style="text-align:right;color:rgb(52,211,153);font-weight:700;">' + distFmtM(p.opp) + '</span>' +
                 '<span style="color:rgb(107,114,128);">FA/Teams</span><span style="text-align:right;color:#fff;font-weight:600;">' + p.n + '</span>' +
                 '<span style="color:rgb(107,114,128);">Signals</span><span style="text-align:right;color:#fff;font-weight:600;">' + p.sigs + '</span>' +
-              '</div><div style="margin-top:6px;font-size:10px;color:rgb(163,163,163);">' + mix + '</div></div>';
+              '</div>' + (segments ? '<div style="margin-top:6px;font-size:10px;color:rgb(163,163,163);">' + mix + '</div>' : '') + '</div>';
           }
           return false;
         },
@@ -171,14 +173,14 @@ function L3TerritoryMap({ rows, geo, selected, onPick }) {
         background: 'rgba(13,20,32,0.78)', border: '1px solid rgba(75,85,99,0.4)', borderRadius: 8, backdropFilter: 'blur(6px)',
       }}>
         <div style={{ fontFamily: 'Inter', fontSize: 9.5, fontWeight: 600, color: 'rgb(200,205,213)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 5 }}>Bubble = signal opp.</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        {segments && <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {LV_SEGMENTS.map(s => (
             <span key={s} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: 'Inter', fontSize: 9.5, color: 'rgb(163,163,163)' }}>
               <span style={{ width: 9, height: 9, borderRadius: 9999, background: LV_SEG_META[s].fill, border: `1px solid ${LV_SEG_META[s].dot}` }} />
               {s}
             </span>
           ))}
-        </div>
+        </div>}
       </div>
       {!topology && (
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Inter', fontSize: 12, color: 'rgb(163,163,163)' }}>
@@ -240,7 +242,7 @@ function L3GeoPicker({ value, onChange }) {
 
 /* Signal families carry one colour each, shared by the family filter chips and
    every signal type inside the family, so the list reads as groups. */
-const L3_FAM_COLORS = { Advantage: 'rgb(52,211,153)', 'Focus product': 'rgb(96,165,250)', Growth: 'rgb(251,191,36)', Recovery: 'rgb(244,114,182)', Coverage: 'rgb(167,139,250)' };
+const L3_FAM_COLORS = { Advantage: 'rgb(52,211,153)', 'Focus product': 'rgb(96,165,250)', Growth: 'rgb(251,191,36)', Recovery: 'rgb(240,82,82)', Coverage: 'rgb(167,139,250)' };
 const L3_FAM_ICONS = { Advantage: 'chart-line', 'Focus product': 'bullseye', Growth: 'arrow-up-right-dots', Recovery: 'shield-halved', Coverage: 'calendar-check' };
 
 function L3SignalTiles({ rows, selected, onToggle, compact }) {
@@ -336,7 +338,8 @@ function L3SummaryTable({ rows, sigTypes, period, measure = 'Inflows', roles, on
   const wide = wrapW >= 1000;
   const p1 = lvPhase() < 2, p3 = lvPhase() >= 3;
   const l3Th = { padding: '11px 4px' };
-  const nbaTh = { padding: '11px 4px', background: 'rgba(167,139,250,0.06)' };
+  // Tinted but opaque, so rows never show through the sticky header.
+  const nbaTh = { padding: '11px 4px', background: 'linear-gradient(rgba(167,139,250,0.06), rgba(167,139,250,0.06)), rgb(16,26,42)' };
   const nbaTd = { ...lvTdR, padding: '9px 4px', background: 'rgba(167,139,250,0.06)' };
 
   const val = (p, k) => {
@@ -774,22 +777,14 @@ function Level3Page({ onSelectionsChange, onViewClient, filters, setFilters, per
         </div>
       </div>
 
-      {lvPhase() < 3 ? (
-        <Tile title={`${LV_TERRITORY} territory by segment`} subtitle="Turns on in Phase 3">
-          <div style={{ padding: '18px 4px', display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'Inter', fontSize: 12.5, color: 'rgb(163,163,163)', lineHeight: 1.55 }}>
-            <i className="fa-solid fa-lock" style={{ color: 'rgb(52,211,153)', fontSize: 14 }} />
-            <span>Segmentation (A/B/C) and the segment map turn on in Phase 3 with the ML models, along with focus, cross-sell and upsell signals, confidence scores and next best action ranking.</span>
-          </div>
-        </Tile>
-      ) : (
+      {/* The map shows in every phase; Phase 3 adds the A/B/C segment colouring. */}
       <Tile title={`${LV_TERRITORY} territory`}
-        subtitle="Bubble size = signal opportunity · colour = the segment holding most of it"
+        subtitle={lvPhase() >= 3 ? 'Bubble size = signal opportunity · colour = the segment holding most of it' : 'Bubble size = signal opportunity · segment colouring (A/B/C) turns on in Phase 3'}
         right={<L3GeoPicker value={geoKey} onChange={setGeoKey} />}
         style={{ minHeight: 0 }}>
-        <L3TerritoryMap rows={rows} geo={geo} selected={filters[geo.filter] || []}
+        <L3TerritoryMap key={lvPhase() >= 3 ? 'seg' : 'plain'} segments={lvPhase() >= 3} rows={rows} geo={geo} selected={filters[geo.filter] || []}
           onPick={v => tog(geo.filter, v)} />
       </Tile>
-      )}
     </div>
   );
 }

@@ -175,7 +175,7 @@ function ClientDetailPage({ clientRow, onBack }) {
           color:'rgb(209,213,219)', cursor:'pointer',
           display:'inline-flex', alignItems:'center', justifyContent:'center', fontSize:14,
         }}><i className="fa-solid fa-xmark" /></button>
-        {(() => { const lr = clientRow.lvRow || (window.LV_ROWS || []).find(x => x.name === clientRow.name); let lv = 3; try { lv = Number(localStorage.getItem('amp_level')) || 3; } catch (e) {} return <DetailHeader d={d} seg={lv >= 3 && lr ? lr.segment : null} extra={window.MeetingPrepLauncher && <MeetingPrepLauncher row={lr} d={d} />} />; })()}
+        {(() => { const lr = clientRow.lvRow || (window.LV_ROWS || []).find(x => x.name === clientRow.name); let lv = 3; try { lv = Number(localStorage.getItem('amp_level')) || 3; } catch (e) {} return <DetailHeader d={d} seg={lv >= 3 && lr ? lr.segment : null} extra={<div style={{ display: 'flex', gap: 8, alignSelf: 'flex-end', flexWrap: 'wrap', justifyContent: 'flex-end' }}>{window.MeetingPrepLauncher && <MeetingPrepLauncher row={lr} d={d} />}{window.FaEmailLaunchers && <FaEmailLaunchers row={lr} d={d} />}</div>} />; })()}
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:16 }}>
         <div style={{ gridColumn:'span 2', minWidth:0, display:'flex' }}><TeamMembersCard d={d} /></div>
         <OtherAdvisorsCard d={d} />
